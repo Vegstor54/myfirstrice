@@ -52,12 +52,11 @@ Singleton {
     readonly property int barSideMargin: 16
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
-    // Положение самого бара: скруглённый и «острова» «плавают» с отступами, прямой занимает всю верхнюю кромку экрана
-    // Отдельная кнопка «К краям экрана» (barAttached) прижимает сплошной бар к краям при любой форме;
-    // в стиле «острова» она не действует: у островов нет общей подложки, которую можно прижать
+    // Положение самого бара: «Плавающий» всегда добавляет отступы; форма влияет только на скругление.
+    // «К краям экрана» действует лишь на сплошной бар: у островов нет общей подложки, которую можно прижать.
     readonly property bool attached: barAttached && !islands
-    readonly property int barEdge: attached ? 0 : (barRounded || islands ? barSideMargin : 0)
-    readonly property int barTop: attached ? 0 : (barRounded || islands ? 8 : 0)
+    readonly property int barEdge: attached ? 0 : barSideMargin
+    readonly property int barTop: attached ? 0 : 8
 
     // Заливка кнопок, плиток и строк вместо обводки: оттенок от цвета текста,
     // поэтому в тёмной теме светлее фона карточки, в светлой темнее

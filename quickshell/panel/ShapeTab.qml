@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import ".."
 
 // Форма: скругление бара и остального интерфейса настраиваются отдельно.
-// Бар: скруглённый «плавает» с отступами, прямой занимает всю верхнюю кромку экрана.
+// Бар: форма (скруглённый или прямой) и положение (плавающий или у краёв) настраиваются отдельно.
 // Интерфейс: панель, меню значков и часов, уведомления, плитки, кнопки и ползунки.
 ColumnLayout {
     id: tab
@@ -31,7 +31,7 @@ ColumnLayout {
         BarChip {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            label: "Прямой, во всю ширину"
+            label: "Прямой"
             selected: !Settings.barRounded
             onClicked: Settings.barRounded = false
         }
