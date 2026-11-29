@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Настройки бара: стиль (сплошной или острова) и размер. Форма бара и интерфейса — на странице «Форма», кнопка с логотипом — в «Модули бара» (плитка «Лого»).
+// Настройки бара: форма, положение, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
 // Рабочие столы, часы, CPU и память настраиваются на страницах своих модулей (Модули бара, шестерёнка).
 // Всё сохраняется в Settings (settings.json), бар меняется сразу.
 Flickable {
@@ -16,6 +16,72 @@ Flickable {
         id: col
         width: tab.width
         spacing: 16
+
+        Text {
+            text: "Форма бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Скруглённый"
+                selected: Settings.barRounded
+                onClicked: Settings.barRounded = true
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Прямой"
+                selected: !Settings.barRounded
+                onClicked: Settings.barRounded = false
+            }
+        }
+
+        Text {
+            text: "Положение бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Плавающий"
+                selected: !Settings.barAttached
+                onClicked: Settings.barAttached = false
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "К краям экрана"
+                selected: Settings.barAttached
+                onClicked: Settings.barAttached = true
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "«К краям экрана» работает в стиле «Сплошной»: бар занимает всю верхнюю кромку без отступов. У «Островов» общей подложки нет, поэтому они всегда плавают."
+            wrapMode: Text.WordWrap
+            color: Colors.text
+            opacity: 0.7
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 13
+        }
 
         Text {
             text: "Стиль бара"
