@@ -15,6 +15,20 @@ Scope {
     property string anchorMonitor: ""
     property int menuIndex: 0
 
+    // Пока true, панель нельзя закрыть и нельзя уйти со страницы: страница «Дисплеи» ждёт ответа
+    // «Оставить / Откатить» на применённую раскладку. Любая попытка закрыть даёт closeBlocked().
+    property bool closeLocked: false
+    signal closeBlocked()
+
+    // Единственный путь закрытия панели (Esc, клик по фону, ✕, повторный SUPER+S)
+    function close() {
+        if (closeLocked) {
+            closeBlocked()
+            return
+        }
+        shown = false
+    }
+
     // Пункты главного меню
     readonly property var pages: [
         { id: "apps",     title: "Apps",     subtitle: "Запуск приложений" },
@@ -117,6 +131,10 @@ Scope {
 
     // Назад на уровень выше; курсор остаётся на пункте, откуда пришли
     function back() {
+        if (root.closeLocked) {
+            root.closeBlocked()
+            return
+        }
         const parent = parentOf(root.activeTab)
         const items = itemsOf(parent)
         for (let i = 0; i < items.length; i++)
@@ -129,16 +147,22 @@ Scope {
 
         // SUPER+S: главное меню панели
         function toggle(): void {
-            if (!root.shown) {
-                root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
-                root.activeTab = "menu"
-                root.menuIndex = 0
+            if (root.shown) {
+                root.close()
+                return
             }
-            root.shown = !root.shown
+            root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            root.activeTab = "menu"
+            root.menuIndex = 0
+            root.shown = true
         }
 
         // Кнопка выхода в баре: сразу страница System (или закрыть, если она уже открыта)
         function system(): void {
+            if (root.shown && root.closeLocked) {
+                root.closeBlocked()
+                return
+            }
             if (root.shown && root.activeTab === "system") {
                 root.shown = false
                 return
@@ -151,6 +175,10 @@ Scope {
 
         // SUPER+Space: сразу страница Apps (или закрыть, если она уже открыта)
         function launcher(): void {
+            if (root.shown && root.closeLocked) {
+                root.closeBlocked()
+                return
+            }
             if (root.shown && root.activeTab === "apps") {
                 root.shown = false
                 return
@@ -202,7 +230,7 @@ Scope {
                 opacity: root.shown ? 0.3 : 0
                 focus: true
 
-                Keys.onEscapePressed: root.shown = false
+                Keys.onEscapePressed: root.close()
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Backspace) {
                         if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
@@ -232,7 +260,7 @@ Scope {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: root.shown = false
+                    onClicked: root.close()
                 }
             }
 
@@ -250,7 +278,7 @@ Scope {
                 opacity: root.shown ? 1 : 0
                 scale: root.shown ? 1 : 0.95
 
-                Keys.onEscapePressed: root.shown = false
+                Keys.onEscapePressed: root.close()
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Backspace) {
                         if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
@@ -400,7 +428,18 @@ Scope {
             Component {
                 id: displaysTab
                 DisplaysTab {
-                    onCloseRequested: root.shown = false
+                    id: displays
+                    onCloseRequested: root.close()
+
+                    // Окон панели по одному на монитор, и вкладка создаётся в каждом:
+                    // замок ставит и снимает только экземпляр в окне сфокусированного монитора
+                    onLockedChanged: if (win.isFocused) root.closeLocked = locked
+                    Component.onDestruction: if (win.isFocused) root.closeLocked = false
+
+                    Connections {
+                        target: root
+                        function onCloseBlocked() { if (win.isFocused) displays.nudge() }
+                    }
                 }
             }
 
