@@ -28,6 +28,8 @@ Item {
     property bool readFailed: false
     // Секунд до отката, пока применённые настройки не подтверждены (0 — ожидания нет)
     property int confirmLeft: 0
+    // Пока ждём ответа «Оставить / Откатить», панель закрыть нельзя (см. closeLocked в Panel.qml)
+    readonly property bool locked: confirmLeft > 0
 
     // Параметры превью (масштаб и смещение); пока монитор тянут, не пересчитываются
     property real viewK: 0.05
@@ -152,6 +154,12 @@ Item {
         const p = text.trim().split("\n")
         const left = p.length >= 2 ? parseInt(p[0]) - parseInt(p[1]) : 0
         tab.confirmLeft = left > 0 ? left : 0
+    }
+
+    // Попытка закрыть панель при незакрытом вопросе: напоминаем, что нужно ответить
+    function nudge() {
+        tab.status = "Сначала выберите: «Оставить» или «Откатить»"
+        tab.failed = true
     }
 
     function keepSettings() {
@@ -305,6 +313,8 @@ Item {
                     radius: Settings.r(999)
                     color: iconMouse.containsMouse ? Settings.fillHover : Settings.fill
                     border.width: 0
+                    // Пока ждём ответа, «✕» неактивна
+                    opacity: iconBtn.index === 1 && tab.locked ? 0.35 : 1
 
                     Text {
                         anchors.centerIn: parent
