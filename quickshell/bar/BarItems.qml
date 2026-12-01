@@ -19,6 +19,8 @@ Item {
     property string screenName: ""
 
     readonly property int gap: 6
+    // Двигать элементы можно только в режиме редактирования (BarEditMode.qml)
+    readonly property bool editing: Settings.barEditing
     readonly property var zones: ["left", "center", "right"]
     // Зона по умолчанию для каждого элемента: сюда попадают новые и потерянные
     readonly property var defaultZone: ({
@@ -214,6 +216,8 @@ Item {
     // Над каким значком завис перетаскиваемый (mergeCand) и готов ли он к слиянию (mergeTarget)
     property string mergeCand: ""
     property string mergeTarget: ""
+    // Элемент утащили вниз за пределы бара: при отпускании он уберётся
+    property bool dragOut: false
 
     function beginDrag(slot, pressX) {
         pointerX0 = layoutX(slot.key) + pressX
@@ -222,6 +226,7 @@ Item {
         dragX = layoutX(slot.key)
         mergeCand = ""
         mergeTarget = ""
+        dragOut = false
         dragKey = slot.key
         preview = layout
     }
@@ -253,6 +258,17 @@ Item {
         const w = widthOf(dragKey)
         dragX = Math.max(0, Math.min(width - w, pointerX0 + tx - (grab < 0 ? w / 2 : grab)))
         const c = dragX + w / 2
+
+        // Утащили вниз: раскладку не трогаем, при отпускании элемент уберётся из бара
+        dragOut = ty > Settings.barHeight * 1.8
+        if (dragOut) {
+            if (mergeCand !== "") {
+                mergeCand = ""
+                mergeTarget = ""
+                mergeTimer.stop()
+            }
+            return
+        }
 
         // Завис над другим значком: пока он там, порядок не меняем, а через паузу готовим слияние
         let cand = ""
@@ -325,10 +341,13 @@ Item {
         const target = mergeTarget
         const p = preview
         const draft = groupsDraft
+        const out = dragOut
+        const members = [key].concat(followers(key))
         mergeTimer.stop()
         dragKey = ""
         mergeCand = ""
         mergeTarget = ""
+        dragOut = false
         preview = null
         groupsDraft = null
 
@@ -338,6 +357,13 @@ Item {
         }
         if (draft !== null && serializeGroups(draft) !== serializeGroups(parseGroups(Settings.indGroups)))
             Settings.indGroups = serializeGroups(draft)
+        if (out) {
+            for (const m of members) {
+                if (m === "logo") Settings.showLogo = false
+                else Settings.setModule(m, false)
+            }
+            return
+        }
         if (p !== null && JSON.stringify(p) !== JSON.stringify(stored)) writeLayout(p)
     }
 

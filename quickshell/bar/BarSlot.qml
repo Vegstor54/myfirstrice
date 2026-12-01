@@ -17,7 +17,7 @@ Item {
     width: holder.childrenRect.width
     height: host.height
     z: dragging ? 10 : 0
-    opacity: dragging ? 0.85 : 1
+    opacity: dragging ? (host.dragOut ? 0.3 : 0.85) : 1
     // При переполнении BarItems уменьшает масштаб слотов. Масштабируем от
     // левого края, иначе визуальная ширина смещалась бы относительно расчётной
     // позиции и остров снова мог бы частично перекрыть соседний.
@@ -46,7 +46,27 @@ Item {
         height: slot.height
     }
 
+    // Режим редактирования: рамка вокруг элемента, а клики до содержимого не доходят
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        z: 19
+        visible: slot.host.editing
+        color: "transparent"
+        radius: 6
+        border.width: 1.5
+        border.color: Colors.primary
+        opacity: 0.8
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: 20
+        enabled: slot.host.editing
+        cursorShape: slot.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    }
+
     DragHandler {
+        enabled: slot.host.editing
         target: null
         xAxis.enabled: true
         yAxis.enabled: true

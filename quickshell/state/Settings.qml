@@ -71,6 +71,9 @@ Singleton {
     // Радиус любого такого элемента — Settings.r(радиус), в прямом режиме он 0. Форму самого бара задаёт barRounded.
     function r(radius) { return uiRounded ? radius : 0 }
 
+    // Открыт ли режим редактирования бара (BarEditMode.qml); в файл не сохраняется
+    property bool barEditing: false
+
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }
     function setModule(key, on) {

@@ -1,9 +1,13 @@
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import QtQuick
 
 ShellRoot {
     Panel {}
+
+    // Режим редактирования бара: экран с обоями поверх окон и панель убранных модулей
+    BarEditMode {}
 
     // Выезжающее меню под баром: уведомления, интернет, звук (открывается из BarIndicators)
     QuickMenu { id: quickMenu }
@@ -39,6 +43,8 @@ ShellRoot {
             anchors { top: true; left: true; right: true }
             implicitHeight: Settings.barHeight + Settings.barTop
             color: "transparent"
+            // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
+            WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
             // Клики принимает только сам бар, а не прозрачные поля вокруг него. В стиле «острова»
             // общей подложки нет, поэтому принимают только три острова: между ними клики идут в окна под баром
             mask: Region {
