@@ -477,7 +477,9 @@ Scope {
 
             Component {
                 id: barTab
-                BarTab {}
+                BarTab {
+                    onCloseRequested: root.close()
+                }
             }
 
             Component {

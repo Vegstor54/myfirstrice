@@ -23,6 +23,7 @@ BarGauge bar/BarGauge.qml
 GaugeRing bar/GaugeRing.qml
 StatMenu menus/StatMenu.qml
 BarSlot bar/BarSlot.qml
+BarEditMode bar/BarEditMode.qml
 BarChip panel/BarChip.qml
 WallpaperTab panel/WallpaperTab.qml
 BarIndicators bar/BarIndicators.qml
