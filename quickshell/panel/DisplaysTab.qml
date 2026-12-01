@@ -637,50 +637,6 @@ Item {
             }
         }
 
-        // Подтверждение после «Применить»: без ответа за 15 секунд прежние настройки вернутся сами
-        Rectangle {
-            visible: tab.confirmLeft > 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: 52
-            radius: Settings.r(14)
-            color: Settings.fillActive
-            border.width: 0
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Оставить настройки? Откат через " + tab.confirmLeft + " с"
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    color: Colors.text
-                    font.family: Settings.uiFontFamily
-                    font.pixelSize: 13
-                    font.bold: true
-                }
-                BarChip {
-                    Layout.preferredWidth: 96
-                    Layout.preferredHeight: 34
-                    idleColor: Settings.fillHover
-                    hoverColor: Settings.fill
-                    label: "Откатить"
-                    onClicked: tab.revertNow()
-                }
-                BarChip {
-                    Layout.preferredWidth: 96
-                    Layout.preferredHeight: 34
-                    selected: true
-                    label: "Оставить"
-                    onClicked: tab.keepSettings()
-                }
-            }
-        }
-
         // 5. Строка состояния: результат последнего действия или текущий основной монитор
         Rectangle {
             Layout.fillWidth: true
@@ -717,6 +673,90 @@ Item {
                     opacity: 0.6
                     font.family: Settings.uiFontFamily
                     font.pixelSize: 12
+                }
+            }
+        }
+    }
+
+    // Подтверждение после «Применить»: модальное окно поверх всей страницы. Остальное затемнено и не
+    // реагирует на клики; без ответа за 15 секунд прежние настройки вернутся сами
+    Rectangle {
+        id: confirmModal
+        anchors.fill: parent
+        z: 100
+        visible: tab.confirmLeft > 0
+        radius: Settings.r(12)
+        color: Qt.rgba(0, 0, 0, 0.55)
+
+        // Съедает клики, чтобы под окном ничего нельзя было нажать
+        MouseArea { anchors.fill: parent; hoverEnabled: true }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 32, 400)
+            height: dlg.implicitHeight + 40
+            radius: Settings.r(20)
+            color: Colors.surfaceContainer
+            border.width: 2
+            border.color: Colors.primary
+
+            ColumnLayout {
+                id: dlg
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 12
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "Оставить эти настройки?"
+                    color: Colors.text
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: tab.confirmLeft
+                    color: tab.confirmLeft <= 5 ? Colors.error : Colors.primary
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 44
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "секунд до автоматического отката. Если экран пропал или всё сломалось, просто подождите."
+                    color: Colors.text
+                    opacity: 0.7
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 12
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 10
+
+                    BarChip {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        idleColor: Settings.fillHover
+                        hoverColor: Settings.fill
+                        label: "Откатить"
+                        onClicked: tab.revertNow()
+                    }
+                    BarChip {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        selected: true
+                        label: "Оставить"
+                        onClicked: tab.keepSettings()
+                    }
                 }
             }
         }
