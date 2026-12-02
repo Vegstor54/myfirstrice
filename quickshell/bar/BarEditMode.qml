@@ -6,38 +6,47 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Режим редактирования бара, как «Редактировать панель» в Plasma.
-// Открывается командой `quickshell ipc call baredit toggle` (для бинда) или кнопкой в Style → Бар.
+// Режим редактирования бара, как «Редактировать панель» в Plasma, и единственное место настроек бара.
+// Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо утащить вниз. Скрытые модули возвращаются кликом в панели внизу экрана.
+// элемент, его надо утащить вниз. Внизу экрана панель настроек:
+//   «Модули» — включить или выключить модуль, шестерёнка открывает настройки модуля;
+//   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
+//   «Цвет»   — цвет бара.
 // Выход: Esc или «Готово».
 Scope {
     id: root
 
     readonly property string home: Quickshell.env("HOME")
-    // Монитор, на котором показана панель с модулями (остальные получают только фон)
+    // Монитор, на котором показана панель настроек (остальные получают только фон)
     property string anchorMonitor: ""
+    // Открытая вкладка панели: "modules", "view" или "color"; modulePage — страница настроек модуля
+    property string page: "modules"
+    property string modulePage: ""
 
-    // Все модули бара: тот же набор, что на странице «Модули бара»
+    // Все модули бара; settings: у модуля есть своя страница настроек
     readonly property var catalog: [
-        { id: "logo",          label: "Лого" },
-        { id: "workspaces",    label: "Столы" },
-        { id: "clock",         label: "Часы" },
-        { id: "media",         label: "Трек" },
-        { id: "cava",          label: "Cava" },
-        { id: "tray",          label: "Трей" },
-        { id: "network",       label: "Сеть" },
-        { id: "bluetooth",     label: "Bluetooth" },
-        { id: "sound",         label: "Звук" },
-        { id: "notifications", label: "Уведомления" },
-        { id: "ram",           label: "Память" },
-        { id: "cpu",           label: "CPU" },
-        { id: "layout",        label: "Раскладка" },
-        { id: "power",         label: "Выход" }
+        { id: "logo",          label: "Лого",        settings: false },
+        { id: "workspaces",    label: "Столы",       settings: true },
+        { id: "clock",         label: "Часы",        settings: true },
+        { id: "media",         label: "Трек",        settings: false },
+        { id: "cava",          label: "Cava",        settings: false },
+        { id: "tray",          label: "Трей",        settings: false },
+        { id: "network",       label: "Сеть",        settings: true },
+        { id: "bluetooth",     label: "Bluetooth",   settings: false },
+        { id: "sound",         label: "Звук",        settings: false },
+        { id: "notifications", label: "Уведомления", settings: false },
+        { id: "ram",           label: "Память",      settings: true },
+        { id: "cpu",           label: "CPU",         settings: true },
+        { id: "layout",        label: "Раскладка",   settings: false },
+        { id: "power",         label: "Выход",       settings: false }
     ]
-    // Выключенные сейчас: их можно вернуть на бар
-    readonly property var hidden: catalog.filter(m => m.id === "logo" ? !Settings.showLogo : !Settings.moduleOn(m.id))
+
+    function labelOf(id) {
+        const m = catalog.find(x => x.id === id)
+        return m ? m.label : ""
+    }
 
     function setVisible(id, on) {
         if (id === "logo") Settings.showLogo = on
@@ -49,7 +58,10 @@ Scope {
     Connections {
         target: Settings
         function onBarEditingChanged() {
-            if (Settings.barEditing) root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            if (!Settings.barEditing) return
+            root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            root.page = "modules"
+            root.modulePage = ""
         }
     }
 
@@ -98,7 +110,11 @@ Scope {
                 id: keys
                 anchors.fill: parent
                 focus: true
-                Keys.onEscapePressed: root.exit()
+                Keys.onEscapePressed: {
+                    // Из страницы модуля Esc возвращает к списку, иначе закрывает режим
+                    if (root.modulePage !== "") root.modulePage = ""
+                    else root.exit()
+                }
 
                 Image {
                     anchors.fill: parent
@@ -117,13 +133,13 @@ Scope {
                 MouseArea { anchors.fill: parent }
 
                 Rectangle {
-                    id: palette
+                    id: card
                     visible: win.isFocused
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 56
-                    width: Math.min(parent.width - 48, 640)
-                    height: pcol.implicitHeight + 40
+                    anchors.bottomMargin: 48
+                    width: Math.min(parent.width - 48, 720)
+                    height: Math.min(parent.height - 160, 500)
                     radius: Settings.r(24)
                     color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
                     border.width: 1
@@ -132,89 +148,277 @@ Scope {
                     MouseArea { anchors.fill: parent }
 
                     ColumnLayout {
-                        id: pcol
                         anchors.fill: parent
                         anchors.margins: 20
                         spacing: 12
 
-                        Text {
-                            text: "Редактирование бара"
-                            color: Colors.text
-                            font.family: Settings.uiFontFamily
-                            font.pixelSize: 18
-                            font.bold: true
+                        // Шапка: вкладки (или «назад» на странице модуля) и «Готово»
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            BarChip {
+                                visible: root.modulePage !== ""
+                                Layout.preferredWidth: 220
+                                Layout.preferredHeight: 36
+                                selected: true
+                                label: "‹   " + root.labelOf(root.modulePage)
+                                onClicked: root.modulePage = ""
+                            }
+
+                            Repeater {
+                                model: [
+                                    { id: "modules", label: "Модули" },
+                                    { id: "view",    label: "Вид" },
+                                    { id: "color",   label: "Цвет" }
+                                ]
+
+                                BarChip {
+                                    required property var modelData
+                                    visible: root.modulePage === ""
+                                    Layout.preferredWidth: 110
+                                    Layout.preferredHeight: 36
+                                    selected: root.page === modelData.id
+                                    label: modelData.label
+                                    onClicked: root.page = modelData.id
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            BarChip {
+                                Layout.preferredWidth: 110
+                                Layout.preferredHeight: 36
+                                selected: true
+                                label: "Готово"
+                                onClicked: root.exit()
+                            }
                         }
 
                         Text {
                             Layout.fillWidth: true
-                            text: "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc или «Готово» закрывает режим."
+                            visible: root.modulePage === ""
+                            text: "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
-                            opacity: 0.7
+                            opacity: 0.65
                             font.family: Settings.uiFontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                         }
 
+                        Loader {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            sourceComponent: root.page === "view" ? viewPage
+                                           : root.page === "color" ? colorPage
+                                           : root.modulePage === "workspaces" ? workspacesPage
+                                           : root.modulePage === "clock" ? clockPage
+                                           : root.modulePage === "network" ? networkPage
+                                           : root.modulePage === "ram" ? ramPage
+                                           : root.modulePage === "cpu" ? cpuPage
+                                           : modulesPage
+                        }
+                    }
+                }
+            }
+
+            // Модули: плитка включает и выключает модуль, шестерёнка открывает его настройки
+            Component {
+                id: modulesPage
+
+                Flickable {
+                    clip: true
+                    contentWidth: width
+                    contentHeight: mcol.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    ColumnLayout {
+                        id: mcol
+                        width: parent.width
+                        spacing: 14
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Repeater {
+                                model: root.catalog
+
+                                Rectangle {
+                                    id: mc
+                                    required property var modelData
+                                    readonly property bool on: modelData.id === "logo"
+                                        ? Settings.showLogo : Settings.moduleOn(modelData.id)
+
+                                    width: 154
+                                    height: 44
+                                    radius: Settings.r(14)
+                                    color: on ? Colors.primary
+                                         : mcMouse.containsMouse ? Settings.fillHover
+                                         : Settings.fill
+                                    border.width: 0
+
+                                    MouseArea {
+                                        id: mcMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setVisible(mc.modelData.id, !mc.on)
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 14
+                                        anchors.right: gear.visible ? gear.left : parent.right
+                                        anchors.rightMargin: 6
+                                        elide: Text.ElideRight
+                                        text: mc.modelData.label
+                                        color: mc.on ? Colors.textOnPrimary : Colors.text
+                                        opacity: mc.on ? 1 : 0.7
+                                        font.family: Settings.uiFontFamily
+                                        font.pixelSize: 13
+                                        font.bold: mc.on
+                                    }
+
+                                    Rectangle {
+                                        id: gear
+                                        visible: mc.modelData.settings
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 7
+                                        width: 30
+                                        height: 30
+                                        radius: 15
+                                        color: gearMouse.containsMouse ? Qt.alpha(mc.on ? Colors.textOnPrimary : Colors.text, 0.2) : "transparent"
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "⚙"
+                                            color: mc.on ? Colors.textOnPrimary : Colors.text
+                                            font.pixelSize: 16
+                                        }
+                                        MouseArea {
+                                            id: gearMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.modulePage = mc.modelData.id
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        BarChip {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            label: "Сбросить расположение"
+                            onClicked: {
+                                Settings.barLeft = "logo,workspaces"
+                                Settings.barCenter = "clock"
+                                Settings.barRight = "network,bluetooth,sound,notifications"
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Вид: форма, положение, стиль и размер (BarTab.qml)
+            Component {
+                id: viewPage
+                BarTab {}
+            }
+
+            // Цвет бара
+            Component {
+                id: colorPage
+
+                Flickable {
+                    clip: true
+                    contentWidth: width
+                    contentHeight: ccol.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    ColumnLayout {
+                        id: ccol
+                        width: parent.width
+                        spacing: 12
+
                         Text {
-                            text: "Убранные модули"
+                            text: "Цвет бара"
                             color: Colors.text
                             font.family: Settings.uiFontFamily
                             font.pixelSize: 14
                             font.bold: true
                         }
 
-                        Text {
-                            visible: root.hidden.length === 0
-                            text: "Все модули уже на баре"
-                            color: Colors.text
-                            opacity: 0.6
-                            font.family: Settings.uiFontFamily
-                            font.pixelSize: 13
-                        }
-
                         Flow {
                             Layout.fillWidth: true
-                            visible: root.hidden.length > 0
-                            spacing: 8
-
-                            Repeater {
-                                model: root.hidden
-
-                                BarChip {
-                                    required property var modelData
-                                    width: 118
-                                    height: 36
-                                    label: "+  " + modelData.label
-                                    onClicked: root.setVisible(modelData.id, true)
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 6
                             spacing: 10
 
-                            BarChip {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 44
-                                label: "Сбросить расположение"
-                                onClicked: {
-                                    Settings.barLeft = "logo,workspaces"
-                                    Settings.barCenter = "clock"
-                                    Settings.barRight = "network,bluetooth,sound,notifications"
+                            Repeater {
+                                model: ["primary", "primaryContainer", "secondary", "secondaryContainer",
+                                        "tertiary", "tertiaryContainer", "surface", "surfaceVariant",
+                                        "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest",
+                                        "error", "errorContainer"]
+
+                                Rectangle {
+                                    required property string modelData
+                                    width: 40
+                                    height: 40
+                                    radius: Settings.r(20)
+                                    color: Colors[modelData]
+                                    border.width: Settings.barColor === modelData ? 3 : 1
+                                    border.color: Settings.barColor === modelData ? Colors.text : Qt.darker(color, 1.3)
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Settings.barColor = parent.modelData
+                                    }
                                 }
-                            }
-                            BarChip {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 44
-                                selected: true
-                                label: "Готово"
-                                onClicked: root.exit()
                             }
                         }
                     }
                 }
+            }
+
+            // Страницы настроек модулей (те же, что раньше открывала шестерёнка в «Модули бара»)
+            Component {
+                id: workspacesPage
+
+                Flickable {
+                    clip: true
+                    contentWidth: width
+                    contentHeight: ws.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    WorkspacesSettingsTab {
+                        id: ws
+                        width: parent.width
+                    }
+                }
+            }
+
+            Component {
+                id: clockPage
+                ClockSettingsTab {}
+            }
+
+            Component {
+                id: networkPage
+                NetSettingsTab {}
+            }
+
+            Component {
+                id: ramPage
+                StatSettingsTab { kind: "ram" }
+            }
+
+            Component {
+                id: cpuPage
+                StatSettingsTab { kind: "cpu" }
             }
         }
     }

@@ -9,7 +9,6 @@ AppsTab panel/AppsTab.qml
 HyprlandTab panel/HyprlandTab.qml
 FontTab panel/FontTab.qml
 BarTab panel/BarTab.qml
-ModulesTab panel/ModulesTab.qml
 ClockSettingsTab panel/ClockSettingsTab.qml
 NetworkTab tabs/NetworkTab.qml
 ShapeTab panel/ShapeTab.qml

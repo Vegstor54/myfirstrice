@@ -12,9 +12,6 @@ Flickable {
     contentHeight: col.implicitHeight
     boundsBehavior: Flickable.StopAtBounds
 
-    // Панель закрывается перед режимом редактирования бара
-    signal closeRequested()
-
     ColumnLayout {
         id: col
         width: tab.width
@@ -196,23 +193,12 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "Элементы бара двигаются в режиме редактирования: влево, в центр или вправо, а убрать элемент можно, утащив его вниз."
+            text: "Перетаскивайте элементы прямо в баре: влево, в центр или вправо, и меняйте их порядок."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7
             font.family: Settings.uiFontFamily
             font.pixelSize: 13
-        }
-
-        BarChip {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 40
-            selected: true
-            label: "Редактировать бар"
-            onClicked: {
-                Settings.barEditing = true
-                tab.closeRequested()
-            }
         }
 
         Rectangle {
