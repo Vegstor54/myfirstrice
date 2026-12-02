@@ -15,14 +15,29 @@ Scope {
     property string anchorMonitor: ""
     property int menuIndex: 0
 
+    // Пока true, панель нельзя закрыть и нельзя уйти со страницы: страница «Дисплеи» ждёт ответа
+    // «Оставить / Откатить» на применённую раскладку. Любая попытка закрыть даёт closeBlocked().
+    property bool closeLocked: false
+    signal closeBlocked()
+
+    // Единственный путь закрытия панели (Esc, клик по фону, ✕, повторный SUPER+S)
+    function close() {
+        if (closeLocked) {
+            closeBlocked()
+            return
+        }
+        shown = false
+    }
+
     // Пункты главного меню
     readonly property var pages: [
         { id: "apps",     title: "Apps",     subtitle: "Запуск приложений" },
+        { id: "hyprland", title: "Hyprland", subtitle: "Конфигурация оконного менеджера" },
         { id: "control",  title: "Control Center", subtitle: "Сеть, Bluetooth, звук, уведомления" },
         { id: "defaults", title: "Defaults", subtitle: "Приложения по умолчанию" },
         { id: "style",    title: "Style",    subtitle: "Цвета, шрифт, бар и обои" },
         { id: "displays", title: "Displays", subtitle: "Мониторы: расположение и режим" },
-        { id: "system",   title: "System",   subtitle: "Сон, гибернация, выключение" }
+        { id: "system",   title: "System",   subtitle: "Сон, гибернация, перезагрузка, выключение" }
     ]
 
     // Пункт с полем action не открывает страницу, а запускает scripts/power.sh <action>.
@@ -51,23 +66,16 @@ Scope {
         "style": [
             { id: "style/colors", title: "Цветовая схема", subtitle: "Цвет бара" },
             { id: "style/font",   title: "Шрифт",          subtitle: "Шрифт интерфейса и терминала" },
-            { id: "style/bar",    title: "Бар",            subtitle: "Размер бара" },
-            { id: "style/shape",  title: "Форма",          subtitle: "Скругление бара и интерфейса" },
-            { id: "style/modules", title: "Модули бара", subtitle: "Что показывать в баре" },
+            { id: "style/bar",    title: "Бар",            subtitle: "Редактирование и все настройки бара" },
+            { id: "style/shape",  title: "Форма",          subtitle: "Скругление панели, меню и уведомлений" },
             { id: "style/wallpaper", title: "Обои",         subtitle: "Картинка рабочего стола и палитра" }
         ],
         "system": [
             { id: "system/suspend",   title: "Сон",         subtitle: "Спящий режим",                    action: "suspend" },
             { id: "system/hibernate", title: "Гибернация",  subtitle: "Сохранить сессию на диск и выключить", action: "hibernate" },
+            { id: "system/reboot",    title: "Перезагрузка", subtitle: "Перезагрузить компьютер",        action: "reboot", confirm: true },
             { id: "system/poweroff",  title: "Выключить",   subtitle: "Выключить компьютер",             action: "poweroff", confirm: true }
         ]
-    })
-
-    // Страницы настроек отдельных модулей (шестерёнка на плитке в «Модули бара»): id -> заголовок.
-    // Родитель по правилу id — style/modules. Новый модуль: запись здесь + Component и ветка в Loader.
-    readonly property var modulePages: ({
-        "style/modules/workspaces": "Столы",
-        "style/modules/clock": "Часы"
     })
 
     function itemById(id) {
@@ -91,10 +99,16 @@ Scope {
         const all = pages.concat(...Object.values(subpages))
         for (let i = 0; i < all.length; i++)
             if (all[i].id === id) return all[i].title
-        return modulePages[id] ?? ""
+        return ""
     }
 
     function openPage(id) {
+        // Все настройки бара живут в режиме редактирования (bar/BarEditMode.qml)
+        if (id === "style/bar") {
+            root.shown = false
+            Settings.barEditing = true
+            return
+        }
         const item = itemById(id)
         if (item && item.action) {
             if (item.confirm && root.confirming !== id) {
@@ -112,6 +126,10 @@ Scope {
 
     // Назад на уровень выше; курсор остаётся на пункте, откуда пришли
     function back() {
+        if (root.closeLocked) {
+            root.closeBlocked()
+            return
+        }
         const parent = parentOf(root.activeTab)
         const items = itemsOf(parent)
         for (let i = 0; i < items.length; i++)
@@ -124,16 +142,38 @@ Scope {
 
         // SUPER+S: главное меню панели
         function toggle(): void {
-            if (!root.shown) {
-                root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
-                root.activeTab = "menu"
-                root.menuIndex = 0
+            if (root.shown) {
+                root.close()
+                return
             }
-            root.shown = !root.shown
+            root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            root.activeTab = "menu"
+            root.menuIndex = 0
+            root.shown = true
+        }
+
+        // Кнопка выхода в баре: сразу страница System (или закрыть, если она уже открыта)
+        function system(): void {
+            if (root.shown && root.closeLocked) {
+                root.closeBlocked()
+                return
+            }
+            if (root.shown && root.activeTab === "system") {
+                root.shown = false
+                return
+            }
+            if (!root.shown) root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            root.activeTab = "system"
+            root.menuIndex = 0
+            root.shown = true
         }
 
         // SUPER+Space: сразу страница Apps (или закрыть, если она уже открыта)
         function launcher(): void {
+            if (root.shown && root.closeLocked) {
+                root.closeBlocked()
+                return
+            }
             if (root.shown && root.activeTab === "apps") {
                 root.shown = false
                 return
@@ -161,7 +201,8 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: (root.shown && isFocused) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            // Вне страницы Apps (там фокус у строки поиска) клавиши ловит затемнённый фон
+            // Вне страницы Apps (там фокус у строки поиска) фокус получает затемнённый фон.
+            // Карточка ловит Backspace и Escape после перехода фокуса к кнопкам.
             Connections {
                 target: root
                 function onShownChanged() {
@@ -172,6 +213,11 @@ Scope {
                 }
             }
 
+            function focusNext(forward) {
+                const next = dim.nextItemInFocusChain(forward)
+                if (next && next !== dim) next.forceActiveFocus()
+            }
+
             Rectangle {
                 id: dim
                 anchors.fill: parent
@@ -179,7 +225,7 @@ Scope {
                 opacity: root.shown ? 0.3 : 0
                 focus: true
 
-                Keys.onEscapePressed: root.shown = false
+                Keys.onEscapePressed: root.close()
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Backspace) {
                         if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
@@ -196,6 +242,12 @@ Scope {
                             root.openPage(items[root.menuIndex].id)
                             event.accepted = true
                         }
+                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Right || event.key === Qt.Key_Down) {
+                        win.focusNext(true)
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
+                        win.focusNext(false)
+                        event.accepted = true
                     }
                 }
 
@@ -203,7 +255,7 @@ Scope {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: root.shown = false
+                    onClicked: root.close()
                 }
             }
 
@@ -220,6 +272,22 @@ Scope {
                 border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
                 opacity: root.shown ? 1 : 0
                 scale: root.shown ? 1 : 0.95
+
+                Keys.onEscapePressed: root.close()
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Backspace) {
+                        if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
+                        event.accepted = true
+                    } else if (!root.isMenu(root.activeTab)
+                               && (event.key === Qt.Key_Tab || event.key === Qt.Key_Right || event.key === Qt.Key_Down)) {
+                        win.focusNext(true)
+                        event.accepted = true
+                    } else if (!root.isMenu(root.activeTab)
+                               && (event.key === Qt.Key_Backtab || event.key === Qt.Key_Left || event.key === Qt.Key_Up)) {
+                        win.focusNext(false)
+                        event.accepted = true
+                    }
+                }
 
                 Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 Behavior on scale   { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -267,17 +335,14 @@ Scope {
                         sourceComponent: root.isMenu(root.activeTab) ? menuPage
                                        : root.activeTab === "defaults" ? defaultsTab
                                        : root.activeTab === "apps" ? appsTab
+                                       : root.activeTab === "hyprland" ? hyprlandTab
                                        : root.activeTab === "displays" ? displaysTab
                                        : root.activeTab === "control/network" ? networkTab
                                        : root.activeTab === "control/bluetooth" ? bluetoothPage
                                        : root.activeTab === "control/sound" ? soundTab
                                        : root.activeTab === "control/notifications" ? notificationsTab
                                        : root.activeTab === "style/font" ? fontTab
-                                       : root.activeTab === "style/bar" ? barTab
                                        : root.activeTab === "style/shape" ? shapeTab
-                                       : root.activeTab === "style/modules" ? modulesTab
-                                       : root.activeTab === "style/modules/workspaces" ? workspacesSettingsTab
-                                       : root.activeTab === "style/modules/clock" ? clockSettingsTab
                                        : root.activeTab === "style/wallpaper" ? wallpaperTab
                                        : colorsTab
                     }
@@ -342,10 +407,28 @@ Scope {
             }
 
             Component {
+                id: hyprlandTab
+                HyprlandTab {
+                    onCloseRequested: root.shown = false
+                }
+            }
+
+            Component {
                 id: displaysTab
                 DisplaysTab {
-                    onCloseRequested: root.shown = false
+                    id: displays
+                    onCloseRequested: root.close()
                     onBackRequested: root.back()
+
+                    // Окон панели по одному на монитор, и вкладка создаётся в каждом:
+                    // замок ставит и снимает только экземпляр в окне сфокусированного монитора
+                    onLockedChanged: if (win.isFocused) root.closeLocked = locked
+                    Component.onDestruction: if (win.isFocused) root.closeLocked = false
+
+                    Connections {
+                        target: root
+                        function onCloseBlocked() { if (win.isFocused) displays.nudge() }
+                    }
                 }
             }
 
@@ -382,30 +465,8 @@ Scope {
             }
 
             Component {
-                id: barTab
-                BarTab {}
-            }
-
-            Component {
                 id: shapeTab
                 ShapeTab {}
-            }
-
-            Component {
-                id: modulesTab
-                ModulesTab {
-                    onOpenRequested: moduleId => root.openPage("style/modules/" + moduleId)
-                }
-            }
-
-            Component {
-                id: workspacesSettingsTab
-                WorkspacesSettingsTab {}
-            }
-
-            Component {
-                id: clockSettingsTab
-                ClockSettingsTab {}
             }
 
             Component {

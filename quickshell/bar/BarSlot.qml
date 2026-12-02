@@ -17,10 +17,14 @@ Item {
     width: holder.childrenRect.width
     height: host.height
     z: dragging ? 10 : 0
-    opacity: dragging ? 0.85 : 1
+    opacity: dragging ? (host.dragOut ? 0.3 : 0.85) : 1
+    // При переполнении BarItems уменьшает масштаб слотов. Масштабируем от
+    // левого края, иначе визуальная ширина смещалась бы относительно расчётной
+    // позиции и остров снова мог бы частично перекрыть соседний.
+    transformOrigin: Item.TopLeft
 
     // Над этим элементом завис другой значок: он «раскрывается» и готов принять его в группу
-    scale: host.mergeTarget === key ? 1.15 : dragging && host.mergeTarget !== "" ? 0.85 : 1
+    scale: host.layoutScale * (host.mergeTarget === key ? 1.15 : dragging && host.mergeTarget !== "" ? 0.85 : 1)
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
     // Какой значок группы стоит под x (в координатах элемента); для вытаскивания из группы
@@ -42,7 +46,27 @@ Item {
         height: slot.height
     }
 
+    // Режим редактирования: рамка вокруг элемента, а клики до содержимого не доходят
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        z: 19
+        visible: slot.host.editing
+        color: "transparent"
+        radius: 6
+        border.width: 1.5
+        border.color: Colors.primary
+        opacity: 0.8
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: 20
+        enabled: slot.host.editing
+        cursorShape: slot.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    }
+
     DragHandler {
+        enabled: slot.host.editing
         target: null
         xAxis.enabled: true
         yAxis.enabled: true

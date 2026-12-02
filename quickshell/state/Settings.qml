@@ -11,6 +11,16 @@ Singleton {
     property alias barSize: adapter.barSize
     property alias showLogo: adapter.showLogo
     property alias barRounded: adapter.barRounded
+    property alias barStyle: adapter.barStyle
+    property alias barAttached: adapter.barAttached
+    property alias statStyle: adapter.statStyle
+    property alias netStyle: adapter.netStyle
+    property alias cpuStyle: adapter.cpuStyle
+    property alias ramStyle: adapter.ramStyle
+    property alias cpuLabel: adapter.cpuLabel
+    property alias ramLabel: adapter.ramLabel
+    property alias cpuShowTemp: adapter.cpuShowTemp
+    property alias ramValue: adapter.ramValue
     property alias uiRounded: adapter.uiRounded
     property alias wsMode: adapter.wsMode
     property alias barLeft: adapter.barLeft
@@ -29,7 +39,10 @@ Singleton {
         if (clockCustom !== "") return clockCustom
         const time = clock24 ? (clockSeconds ? "HH:mm:ss" : "HH:mm")
                              : (clockSeconds ? "h:mm:ss AP" : "h:mm AP")
-        const date = clockDate === "short" ? "d MMM" : clockDate === "weekday" ? "ddd, d MMM" : ""
+        const date = clockDate === "short" ? "d MMM"
+                   : clockDate === "weekday" ? "ddd, d MMM"
+                   : clockDate === "numeric" ? "ddd dd.MM"
+                   : ""
         return date !== "" ? date + "  " + time : time
     }
     // Нужно ли часам тикать каждую секунду
@@ -37,9 +50,13 @@ Singleton {
 
     // Отступ бара от боковых краёв экрана (его используют shell.qml и QuickMenu)
     readonly property int barSideMargin: 16
-    // Положение самого бара: скруглённый «плавает» с отступами, прямой занимает всю верхнюю кромку экрана
-    readonly property int barEdge: barRounded ? barSideMargin : 0
-    readonly property int barTop: barRounded ? 8 : 0
+    // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
+    readonly property bool islands: barStyle === "islands"
+    // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
+    // (они прижимаются к верхней кромке, форма влияет только на скругление).
+    readonly property bool attached: barAttached
+    readonly property int barEdge: attached ? 0 : barSideMargin
+    readonly property int barTop: attached ? 0 : 8
 
     // Заливка кнопок, плиток и строк вместо обводки: оттенок от цвета текста,
     // поэтому в тёмной теме светлее фона карточки, в светлой темнее
@@ -54,12 +71,32 @@ Singleton {
     // Радиус любого такого элемента — Settings.r(радиус), в прямом режиме он 0. Форму самого бара задаёт barRounded.
     function r(radius) { return uiRounded ? radius : 0 }
 
+    // Открыт ли режим редактирования бара (BarEditMode.qml); в файл не сохраняется
+    property bool barEditing: false
+
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }
     function setModule(key, on) {
         const list = barOff.split(",").filter(x => x !== "" && x !== key)
         if (!on) list.push(key)
         barOff = list.join(",")
+    }
+
+    // Вид показателя CPU или памяти: "text", "gauge" (кольцо) или "bar" (сегментная полоска).
+    // Свой выбор модуля (cpuStyle, ramStyle), а пока он пуст — общий statStyle, как было до страниц настроек модулей
+    function statMode(kind) {
+        const own = kind === "ram" ? ramStyle : cpuStyle
+        return own !== "" ? own : statStyle
+    }
+    function setStatMode(kind, mode) {
+        if (kind === "ram") ramStyle = mode
+        else cpuStyle = mode
+    }
+    // Что стоит перед значением в видах «Текст» и «Полоса»: "icon" — значок, "text" — подпись (cpu, ram), "none" — ничего
+    function statLabel(kind) { return kind === "ram" ? ramLabel : cpuLabel }
+    function setStatLabel(kind, label) {
+        if (kind === "ram") ramLabel = label
+        else cpuLabel = label
     }
 
     // Высота бара по выбранному размеру; остальные элементы бара считаются от неё
@@ -86,11 +123,30 @@ Singleton {
             property bool showLogo: true
             // Форма бара: true — скруглённый «таблеткой» с отступами, false — прямой и во всю ширину экрана
             property bool barRounded: true
+            // Стиль бара: "solid" — одна общая подложка, "islands" — отдельная «таблетка» на каждую зону
+            property string barStyle: "solid"
+            // Сплошной бар прижат к краям экрана (без отступов), независимо от скругления элементов
+            property bool barAttached: false
+            // Вид CPU и памяти в баре по умолчанию: "text" — значок и значение, "gauge" — кольцо-«спидометр» без стрелки,
+            // "bar" — сегментная полоска. Пока у модуля нет своего выбора (cpuStyle, ramStyle), берётся этот
+            property string statStyle: "text"
+            // Вид модуля «Сеть» в баре: "icon" — значок, "speed" — скорость ↓ ↑, "both" — значок и скорость
+            property string netStyle: "icon"
+            // Свой вид модуля: "" — как statStyle, иначе "text", "gauge" или "bar"
+            property string cpuStyle: ""
+            property string ramStyle: ""
+            // Подпись перед значением в видах «Текст» и «Полоса»: "icon", "text" или "none"
+            property string cpuLabel: "icon"
+            property string ramLabel: "icon"
+            // Температура рядом с загрузкой CPU (показывается, пока датчик найден)
+            property bool cpuShowTemp: true
+            // Значение памяти: "gb" — занято в ГиБ, "pct" — процент от всей
+            property string ramValue: "gb"
             // Форма остального интерфейса: true — скруглённый, false — прямой (не зависит от формы бара)
             property bool uiRounded: true
             // Рабочие столы в баре: "used" — только используемые, "5" — 1–5, "10" — 1–10
             property string wsMode: "used"
-            // Раскладка бара: ключи элементов через запятую по зонам (logo, workspaces, clock, media, cava, tray, network, bluetooth, sound, notifications)
+            // Раскладка бара: ключи элементов через запятую по зонам (logo, workspaces, clock, media, cava, tray, network, bluetooth, sound, notifications, ram, cpu, layout, power)
             property string barLeft: "logo,workspaces"
             property string barCenter: "clock"
             property string barRight: "network,bluetooth,sound,notifications"
@@ -101,7 +157,7 @@ Singleton {
             property string indGroups: "network,bluetooth,sound,notifications"
             // Режим «не беспокоить»: всплывающие уведомления не показываются (срочные показываются)
             property bool dnd: false
-            // Часы в баре: секунды, 24-часовой формат, дата ("none", "short", "weekday"), свой формат (пусто — не используется)
+            // Часы в баре: секунды, 24-часовой формат, дата ("none", "short", "weekday", "numeric"), свой формат (пусто — не используется)
             property bool clockSeconds: false
             property bool clock24: true
             property string clockDate: "none"

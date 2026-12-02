@@ -15,15 +15,19 @@ Item {
     property int activeId: -1
     property var menu: null
     property var clockMenu: null
+    property var statMenu: null
     property string screenName: ""
 
     readonly property int gap: 6
+    // Двигать элементы можно только в режиме редактирования (BarEditMode.qml)
+    readonly property bool editing: Settings.barEditing
     readonly property var zones: ["left", "center", "right"]
     // Зона по умолчанию для каждого элемента: сюда попадают новые и потерянные
     readonly property var defaultZone: ({
         logo: "left", workspaces: "left", clock: "center", media: "center", cava: "center",
         tray: "right",
-        network: "right", bluetooth: "right", sound: "right", notifications: "right"
+        network: "right", bluetooth: "right", sound: "right", notifications: "right",
+        ram: "right", cpu: "right", layout: "right", power: "right"
     })
     // Старый ключ «indicators» (все значки одним блоком) заменяется на четыре отдельных
     readonly property var legacyKeys: ({
@@ -33,7 +37,8 @@ Item {
     // Элементы по ключам: для расчёта позиций
     readonly property var slots: ({
         logo: logoSlot, workspaces: wsSlot, clock: clockSlot, media: mediaSlot, cava: cavaSlot, tray: traySlot,
-        network: netSlot, bluetooth: btSlot, sound: sndSlot, notifications: ntfSlot
+        network: netSlot, bluetooth: btSlot, sound: sndSlot, notifications: ntfSlot,
+        ram: ramSlot, cpu: cpuSlot, layout: layoutSlot, power: pwrSlot
     })
 
     // ---- Раскладка ----
@@ -102,9 +107,59 @@ Item {
 
     // ---- Позиции ----
     function isVisible(k) { return slots[k].visible }
-    function widthOf(k) { return slots[k].width }
+    function naturalWidthOf(k) { return slots[k].width }
+
+    // Все три зоны раньше раскладывались независимо. Если их суммарная ширина
+    // становилась больше ширины бара, зоны начинали пересекаться (особенно это
+    // было заметно в режиме островов). Уменьшаем все элементы одинаково, чтобы
+    // даже перегруженная раскладка оставалась неперекрывающейся.
+    readonly property real layoutScale: {
+        let required = 0
+        for (const z of zones) {
+            const visible = layout[z].filter(isVisible)
+            for (const k of visible) required += naturalWidthOf(k)
+            if (visible.length > 1) required += gap * (visible.length - 1)
+        }
+        // Оставляем небольшой зазор и между соседними зонами. Эти зазоры
+        // используются ниже при ограничении центральной зоны.
+        const occupied = zones.filter(z => layout[z].some(isVisible))
+        if (occupied.length > 1) required += gap * (occupied.length - 1)
+        if (layout.left.some(isVisible)) required += edgeOf(layout.left.find(isVisible))
+        if (layout.right.some(isVisible)) {
+            const right = layout.right.filter(isVisible)
+            required += edgeOf(right[right.length - 1])
+        }
+        return required > 0 && width > 0 ? Math.min(1, width / required) : 1
+    }
+
+    function widthOf(k) { return naturalWidthOf(k) * layoutScale }
     // Крайним круглым элементам нужен небольшой отступ, квадратикам столов побольше
-    function edgeOf(k) { return k === "logo" || indOrder.indexOf(k) >= 0 ? 4 : 10 }
+    function edgeOf(k) { return k === "logo" || k === "power" || indOrder.indexOf(k) >= 0 ? 4 : 10 }
+
+    // ---- Острова ----
+    // В стиле «острова» у каждой непустой зоны своя «таблетка» (BarIsland): она охватывает видимые
+    // элементы зоны с теми же отступами, что и у краёв сплошного бара. Границы считаются по той же
+    // раскладке, что и позиции, поэтому острова двигаются вместе с элементами при перетаскивании.
+    readonly property bool islands: Settings.islands
+
+    function zoneSpan(zone) {
+        const items = layout[zone].filter(isVisible)
+        if (items.length === 0) return null
+        const first = items[0]
+        const last = items[items.length - 1]
+        // Центр по умолчанию — часы, у них уже есть свои поля, поэтому отступ острова меньше
+        const padL = (zone === "center" ? 4 : edgeOf(first)) * layoutScale
+        const padR = (zone === "center" ? 4 : edgeOf(last)) * layoutScale
+        const x0 = layoutX(first) - padL
+        const x1 = layoutX(last) + widthOf(last) + padR
+        return { x: x0, w: x1 - x0 }
+    }
+
+    BarIsland { id: leftIsland;   span: root.islands ? root.zoneSpan("left") : null }
+    BarIsland { id: centerIsland; span: root.islands ? root.zoneSpan("center") : null }
+    BarIsland { id: rightIsland;  span: root.islands ? root.zoneSpan("right") : null }
+    // Нужны shell.qml для маски кликов (между островами клики идут в окна под баром)
+    readonly property var islandItems: [leftIsland, centerIsland, rightIsland]
 
     function layoutX(key) {
         const L = layout
@@ -114,14 +169,14 @@ Item {
 
         let i = left.indexOf(key)
         if (i >= 0) {
-            let x = edgeOf(left[0])
+            let x = edgeOf(left[0]) * layoutScale
             for (let j = 0; j < i; j++) x += widthOf(left[j]) + gap
             return x
         }
 
         i = right.indexOf(key)
         if (i >= 0) {
-            let x = width - edgeOf(right[right.length - 1])
+            let x = width - edgeOf(right[right.length - 1]) * layoutScale
             for (let j = right.length - 1; j >= i; j--) {
                 x -= widthOf(right[j])
                 if (j > i) x -= gap
@@ -133,7 +188,18 @@ Item {
         if (i < 0) return 0
         let total = gap * (center.length - 1)
         for (const k of center) total += widthOf(k)
-        let x = (width - total) / 2
+        // Центрируем среднюю зону, но не даём ей пересечь левую или правую,
+        // если одна из боковых зон заметно шире другой.
+        const leftEnd = left.length > 0
+            ? edgeOf(left[0]) * layoutScale + left.reduce((n, k) => n + widthOf(k), 0)
+                + gap * Math.max(0, left.length - 1) + gap
+            : 0
+        const rightStart = right.length > 0
+            ? width - edgeOf(right[right.length - 1]) * layoutScale
+                - right.reduce((n, k) => n + widthOf(k), 0)
+                - gap * Math.max(0, right.length - 1) - gap
+            : width
+        let x = Math.max(leftEnd, Math.min((width - total) / 2, rightStart - total))
         for (let j = 0; j < i; j++) x += widthOf(center[j]) + gap
         return x
     }
@@ -150,6 +216,8 @@ Item {
     // Над каким значком завис перетаскиваемый (mergeCand) и готов ли он к слиянию (mergeTarget)
     property string mergeCand: ""
     property string mergeTarget: ""
+    // Элемент утащили вниз за пределы бара: при отпускании он уберётся
+    property bool dragOut: false
 
     function beginDrag(slot, pressX) {
         pointerX0 = layoutX(slot.key) + pressX
@@ -158,6 +226,7 @@ Item {
         dragX = layoutX(slot.key)
         mergeCand = ""
         mergeTarget = ""
+        dragOut = false
         dragKey = slot.key
         preview = layout
     }
@@ -189,6 +258,17 @@ Item {
         const w = widthOf(dragKey)
         dragX = Math.max(0, Math.min(width - w, pointerX0 + tx - (grab < 0 ? w / 2 : grab)))
         const c = dragX + w / 2
+
+        // Утащили вниз: раскладку не трогаем, при отпускании элемент уберётся из бара
+        dragOut = ty > Settings.barHeight * 1.8
+        if (dragOut) {
+            if (mergeCand !== "") {
+                mergeCand = ""
+                mergeTarget = ""
+                mergeTimer.stop()
+            }
+            return
+        }
 
         // Завис над другим значком: пока он там, порядок не меняем, а через паузу готовим слияние
         let cand = ""
@@ -261,10 +341,13 @@ Item {
         const target = mergeTarget
         const p = preview
         const draft = groupsDraft
+        const out = dragOut
+        const members = [key].concat(followers(key))
         mergeTimer.stop()
         dragKey = ""
         mergeCand = ""
         mergeTarget = ""
+        dragOut = false
         preview = null
         groupsDraft = null
 
@@ -274,6 +357,13 @@ Item {
         }
         if (draft !== null && serializeGroups(draft) !== serializeGroups(parseGroups(Settings.indGroups)))
             Settings.indGroups = serializeGroups(draft)
+        if (out) {
+            for (const m of members) {
+                if (m === "logo") Settings.showLogo = false
+                else Settings.setModule(m, false)
+            }
+            return
+        }
         if (p !== null && JSON.stringify(p) !== JSON.stringify(stored)) writeLayout(p)
     }
 
@@ -469,6 +559,102 @@ Item {
             menu: root.menu
             screenName: root.screenName
             modules: root.activeMembers("notifications")
+        }
+    }
+
+    // Память и загрузка процессора (BarStat.qml, данные: state/SysStats.qml)
+    BarSlot {
+        id: ramSlot
+        key: "ram"
+        host: root
+        visible: Settings.moduleOn("ram")
+
+        BarStat {
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "ram"
+            menu: root.statMenu
+            screenName: root.screenName
+        }
+    }
+
+    BarSlot {
+        id: cpuSlot
+        key: "cpu"
+        host: root
+        visible: Settings.moduleOn("cpu")
+
+        BarStat {
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "cpu"
+            menu: root.statMenu
+            screenName: root.screenName
+        }
+    }
+
+    // Текущая раскладка клавиатуры (state/KeyboardState.qml): клик переключает на следующую
+    BarSlot {
+        id: layoutSlot
+        key: "layout"
+        host: root
+        visible: Settings.moduleOn("layout") && KeyboardState.code !== ""
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: layoutText.implicitWidth + 16
+            height: Settings.barHeight - 8
+            radius: Settings.barRounded ? height / 2 : 0
+            color: layoutMouse.containsMouse ? Qt.alpha(Colors.text, 0.18) : "transparent"
+
+            Text {
+                id: layoutText
+                anchors.centerIn: parent
+                text: KeyboardState.code
+                color: Colors.text
+                font.family: Settings.uiFontFamily
+                font.pixelSize: Math.round(Settings.barHeight * 0.45)
+                font.bold: true
+            }
+
+            MouseArea {
+                id: layoutMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
+            }
+        }
+    }
+
+    // Кнопка выхода: открывает страницу System в панели (сон, перезагрузка, выключение)
+    BarSlot {
+        id: pwrSlot
+        key: "power"
+        host: root
+        visible: Settings.moduleOn("power")
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Settings.barHeight - 8
+            height: width
+            radius: Settings.barRounded ? width / 2 : 0
+            color: powerMouse.containsMouse ? Qt.alpha(Colors.text, 0.18) : "transparent"
+
+            // Глиф Nerd Font «sign-out» (U+F08B)
+            Text {
+                anchors.centerIn: parent
+                text: "\uf08b"
+                color: Colors.text
+                font.family: "Symbols Nerd Font"
+                font.pixelSize: Math.round(Settings.barHeight * 0.5)
+            }
+
+            MouseArea {
+                id: powerMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "panel", "system"])
+            }
         }
     }
 }

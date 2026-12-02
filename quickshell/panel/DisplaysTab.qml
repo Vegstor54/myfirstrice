@@ -31,6 +31,8 @@ Item {
     property bool readFailed: false
     // Секунд до отката, пока применённые настройки не подтверждены (0 — ожидания нет)
     property int confirmLeft: 0
+    // Пока ждём ответа «Оставить / Откатить», панель закрыть нельзя (см. closeLocked в Panel.qml)
+    readonly property bool locked: confirmLeft > 0
 
     // kanshi: running / stopped / missing и имя профиля из его конфига (scripts/kanshi-state.sh)
     property string kanshiState: "unknown"
@@ -167,6 +169,12 @@ Item {
         const p = text.trim().split("\n")
         const left = p.length >= 2 ? parseInt(p[0]) - parseInt(p[1]) : 0
         tab.confirmLeft = left > 0 ? left : 0
+    }
+
+    // Попытка закрыть панель при незакрытом вопросе: напоминаем, что нужно ответить
+    function nudge() {
+        tab.status = "Сначала выберите: «Оставить» или «Откатить»"
+        tab.failed = true
     }
 
     function keepSettings() {
@@ -378,7 +386,7 @@ Item {
                     font.pixelSize: 13
                     font.bold: true
                 }
-                MouseArea {
+                KeyboardMouseArea {
                     anchors.fill: parent
                     cursorShape: tab.canApply ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: tab.apply()
@@ -403,6 +411,8 @@ Item {
                         radius: Settings.r(999)
                         color: iconMouse.containsMouse ? Settings.fillHover : Settings.fill
                         border.width: 0
+                        // Пока ждём ответа «Оставить / Откатить», «✕» неактивна
+                        opacity: iconBtn.index === 1 && tab.locked ? 0.35 : 1
 
                         Text {
                             anchors.centerIn: parent
@@ -411,7 +421,7 @@ Item {
                             font.family: Settings.uiFontFamily
                             font.pixelSize: 15
                         }
-                        MouseArea {
+                        KeyboardMouseArea {
                             id: iconMouse
                             anchors.fill: parent
                             hoverEnabled: true
@@ -530,7 +540,7 @@ Item {
                                 font.bold: pcard.current
                             }
 
-                            MouseArea {
+                            KeyboardMouseArea {
                                 id: pMouse
                                 anchors.fill: parent
                                 enabled: pcard.preset.ok
@@ -628,7 +638,7 @@ Item {
                                 }
                             }
 
-                            MouseArea {
+                            KeyboardMouseArea {
                                 id: dragArea
                                 anchors.fill: parent
                                 cursorShape: mrect.isMirror ? Qt.PointingHandCursor : Qt.SizeAllCursor
@@ -732,11 +742,9 @@ Item {
 
         // 5. Нижняя строка как в макете: состояние kanshi и профиль, которым применяется раскладка.
         // Сообщение о последнем действии («Применено», ошибка) показывается вместо этой подписи.
-        // Пока ждём подтверждения, вместо неё висит плашка отката
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
-            visible: tab.confirmLeft <= 0
             radius: Settings.r(12)
             color: Settings.fill
             border.width: 0
@@ -779,51 +787,88 @@ Item {
         }
     }
 
-    // Подтверждение после «Применить»: без ответа за 15 секунд прежние файлы вернутся сами.
-    // Плашка всплывает поверх нижней строки, список мониторов при этом не сдвигается.
-    // Откат делает revert-monitors.sh, а не страница: он сработает и при закрытой панели
+    // Подтверждение после «Применить»: модальное окно поверх всей страницы. Остальное затемнено и не
+    // реагирует на клики; без ответа за 15 секунд прежние файлы вернутся сами. Откат делает
+    // revert-monitors.sh, а не страница: он сработает и при закрытой панели
     Rectangle {
-            visible: tab.confirmLeft > 0
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 52
-            radius: Settings.r(12)
-            color: Settings.fillActive
-            border.width: 0
+        id: confirmModal
+        anchors.fill: parent
+        z: 100
+        visible: tab.confirmLeft > 0
+        radius: Settings.r(12)
+        color: Qt.rgba(0, 0, 0, 0.55)
 
-            RowLayout {
+        // Съедает клики, чтобы под окном ничего нельзя было нажать
+        MouseArea { anchors.fill: parent; hoverEnabled: true }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 32, 400)
+            height: dlg.implicitHeight + 40
+            radius: Settings.r(20)
+            color: Colors.surfaceContainer
+            border.width: 2
+            border.color: Colors.primary
+
+            ColumnLayout {
+                id: dlg
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 8
+                anchors.margins: 20
+                spacing: 12
 
                 Text {
                     Layout.fillWidth: true
-                    text: "Оставить настройки? Откат через " + tab.confirmLeft + " с"
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "Оставить эти настройки?"
                     color: Colors.text
                     font.family: Settings.uiFontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: 20
                     font.bold: true
                 }
-                BarChip {
-                    Layout.preferredWidth: 96
-                    Layout.preferredHeight: 34
-                    idleColor: Settings.fillHover
-                    hoverColor: Settings.fill
-                    label: "Откатить"
-                    onClicked: tab.revertNow()
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: tab.confirmLeft
+                    color: tab.confirmLeft <= 5 ? Colors.error : Colors.primary
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 44
+                    font.bold: true
                 }
-                BarChip {
-                    Layout.preferredWidth: 96
-                    Layout.preferredHeight: 34
-                    selected: true
-                    label: "Оставить"
-                    onClicked: tab.keepSettings()
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "секунд до автоматического отката. Если экран пропал или всё сломалось, просто подождите."
+                    color: Colors.text
+                    opacity: 0.7
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 12
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 10
+
+                    BarChip {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        idleColor: Settings.fillHover
+                        hoverColor: Settings.fill
+                        label: "Откатить"
+                        onClicked: tab.revertNow()
+                    }
+                    BarChip {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        selected: true
+                        label: "Оставить"
+                        onClicked: tab.keepSettings()
+                    }
                 }
             }
         }
+    }
 }
