@@ -66,9 +66,8 @@ Scope {
         "style": [
             { id: "style/colors", title: "Цветовая схема", subtitle: "Цвет бара" },
             { id: "style/font",   title: "Шрифт",          subtitle: "Шрифт интерфейса и терминала" },
-            { id: "style/bar",    title: "Бар",            subtitle: "Размер бара" },
+            { id: "style/bar",    title: "Бар",            subtitle: "Редактирование и все настройки бара" },
             { id: "style/shape",  title: "Форма",          subtitle: "Скругление панели, меню и уведомлений" },
-            { id: "style/modules", title: "Модули бара", subtitle: "Что показывать в баре" },
             { id: "style/wallpaper", title: "Обои",         subtitle: "Картинка рабочего стола и палитра" }
         ],
         "system": [
@@ -77,16 +76,6 @@ Scope {
             { id: "system/reboot",    title: "Перезагрузка", subtitle: "Перезагрузить компьютер",        action: "reboot", confirm: true },
             { id: "system/poweroff",  title: "Выключить",   subtitle: "Выключить компьютер",             action: "poweroff", confirm: true }
         ]
-    })
-
-    // Страницы настроек отдельных модулей (шестерёнка на плитке в «Модули бара»): id -> заголовок.
-    // Родитель по правилу id — style/modules. Новый модуль: запись здесь + Component и ветка в Loader.
-    readonly property var modulePages: ({
-        "style/modules/workspaces": "Столы",
-        "style/modules/clock": "Часы",
-        "style/modules/network": "Сеть",
-        "style/modules/ram": "Память",
-        "style/modules/cpu": "CPU"
     })
 
     function itemById(id) {
@@ -110,10 +99,16 @@ Scope {
         const all = pages.concat(...Object.values(subpages))
         for (let i = 0; i < all.length; i++)
             if (all[i].id === id) return all[i].title
-        return modulePages[id] ?? ""
+        return ""
     }
 
     function openPage(id) {
+        // Все настройки бара живут в режиме редактирования (bar/BarEditMode.qml)
+        if (id === "style/bar") {
+            root.shown = false
+            Settings.barEditing = true
+            return
+        }
         const item = itemById(id)
         if (item && item.action) {
             if (item.confirm && root.confirming !== id) {
@@ -347,14 +342,7 @@ Scope {
                                        : root.activeTab === "control/sound" ? soundTab
                                        : root.activeTab === "control/notifications" ? notificationsTab
                                        : root.activeTab === "style/font" ? fontTab
-                                       : root.activeTab === "style/bar" ? barTab
                                        : root.activeTab === "style/shape" ? shapeTab
-                                       : root.activeTab === "style/modules" ? modulesTab
-                                       : root.activeTab === "style/modules/workspaces" ? workspacesSettingsTab
-                                       : root.activeTab === "style/modules/clock" ? clockSettingsTab
-                                       : root.activeTab === "style/modules/network" ? netSettingsTab
-                                       : root.activeTab === "style/modules/ram" ? ramSettingsTab
-                                       : root.activeTab === "style/modules/cpu" ? cpuSettingsTab
                                        : root.activeTab === "style/wallpaper" ? wallpaperTab
                                        : colorsTab
                     }
@@ -476,47 +464,8 @@ Scope {
             }
 
             Component {
-                id: barTab
-                BarTab {
-                    onCloseRequested: root.close()
-                }
-            }
-
-            Component {
                 id: shapeTab
                 ShapeTab {}
-            }
-
-            Component {
-                id: modulesTab
-                ModulesTab {
-                    onOpenRequested: moduleId => root.openPage("style/modules/" + moduleId)
-                }
-            }
-
-            Component {
-                id: workspacesSettingsTab
-                WorkspacesSettingsTab {}
-            }
-
-            Component {
-                id: clockSettingsTab
-                ClockSettingsTab {}
-            }
-
-            Component {
-                id: netSettingsTab
-                NetSettingsTab {}
-            }
-
-            Component {
-                id: ramSettingsTab
-                StatSettingsTab { kind: "ram" }
-            }
-
-            Component {
-                id: cpuSettingsTab
-                StatSettingsTab { kind: "cpu" }
             }
 
             Component {
