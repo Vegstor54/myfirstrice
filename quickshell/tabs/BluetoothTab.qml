@@ -15,7 +15,14 @@ ColumnLayout {
     id: tab
     spacing: 12
 
-    readonly property var adapter: Bluetooth.defaultAdapter
+    // Рабочий адаптер. Адаптеров может быть несколько (встроенный и USB-свисток), и defaultAdapter —
+    // просто первый по порядку, он бывает выключенным, пока работает другой. Поэтому берём включённый,
+    // а если включённых нет, то тот, что работал последним (иначе «Включить» включил бы не тот адаптер),
+    // и только потом defaultAdapter
+    readonly property var enabledAdapter: Bluetooth.adapters.values.find(a => a.enabled) ?? null
+    property var lastAdapter: null
+    onEnabledAdapterChanged: if (enabledAdapter) lastAdapter = enabledAdapter
+    readonly property var adapter: enabledAdapter ?? lastAdapter ?? Bluetooth.defaultAdapter
     readonly property string scripts: Quickshell.env("HOME") + "/.config/quickshell/scripts"
 
     // "paired" — сопряжённые, "scan" — поиск и сопряжение новых
@@ -36,15 +43,18 @@ ColumnLayout {
         return d.batteryAvailable ? " · " + Math.round(d.battery * 100) + "%" : ""
     }
 
+    // Устройство этого адаптера (если у устройства адаптер не указан, показываем как раньше)
+    function onThisAdapter(d) { return !d.adapter || !adapter || d.adapter === adapter }
+
     // Сопряжённые: подключённые сверху
     readonly property var pairedDevices: Bluetooth.devices.values
-        .filter(d => d.paired || d.connected)
+        .filter(d => onThisAdapter(d) && (d.paired || d.connected))
         .sort((a, b) => (a.connected ? 0 : 1) - (b.connected ? 0 : 1)
                         || deviceName(a).localeCompare(deviceName(b)))
 
     // Найденные рядом и ещё не сопряжённые
     readonly property var foundDevices: Bluetooth.devices.values
-        .filter(d => !d.paired && !d.connected && hasRealName(d))
+        .filter(d => onThisAdapter(d) && !d.paired && !d.connected && hasRealName(d))
         .sort((a, b) => deviceName(a).localeCompare(deviceName(b)))
 
     // ---- Поиск устройств ----

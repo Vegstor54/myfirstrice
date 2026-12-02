@@ -9,7 +9,15 @@ mac=$1
 [ -z "$mac" ] && exit 1
 command -v bluetoothctl >/dev/null 2>&1 || exit 2
 
+# Адаптеров может быть несколько (встроенный и свисток): без выбора bluetoothctl берёт «свой» первый,
+# а он бывает выключенным. Сопрягаем через включённый контроллер
+ctrl=""
+for c in $(bluetoothctl list 2>/dev/null | awk '/^Controller/ {print $2}'); do
+    if bluetoothctl show "$c" 2>/dev/null | grep -q "Powered: yes"; then ctrl=$c; break; fi
+done
+
 {
+    [ -n "$ctrl" ] && echo "select $ctrl"
     echo "agent NoInputNoOutput"
     echo "default-agent"
     sleep 1
