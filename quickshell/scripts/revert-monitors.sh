@@ -1,21 +1,39 @@
 #!/bin/bash
 # Откат конфига мониторов, если применённые настройки не подтверждены.
-#   watch    — ждёт срока из ~/.cache/monitors.pending и возвращает прошлый конфиг (запускает set-monitors.sh)
-#   now      — вернуть прошлый конфиг сразу
+#   watch    — ждёт срока из ~/.cache/monitors.pending и возвращает прошлые файлы (запускает set-monitors.sh)
+#   now      — вернуть прошлые файлы сразу
 #   confirm  — подтвердить текущий конфиг (снять ожидание)
+#
+# Откатываются оба файла, которые пишет панель: hypr/conf/monitors.lua и профиль kanshi,
+# иначе при работающем kanshi откат ничего бы не менял — раскладку применял бы он.
 config="$HOME/.config/hypr/conf/monitors.lua"
+wconfig="$HOME/.config/kanshi/config"
 backup="$HOME/.cache/monitors.lua.bak"
+wbackup="$HOME/.cache/kanshi.config.bak"
 pending="$HOME/.cache/monitors.pending"
 
-restore() {
-    if [ -f "$backup" ]; then
-        tmp=$(mktemp "$config.XXXXXX") || exit 1
-        if cp -f "$backup" "$tmp" && mv -f "$tmp" "$config"; then
-            hyprctl reload
-        else
-            rm -f "$tmp"
-        fi
+# Вернуть файл из копии: через временный файл рядом, чтобы не остался наполовину записанный
+restore_file() {
+    local path=$1 bak=$2
+    [ -f "$bak" ] || return 0
+    mkdir -p "$(dirname "$path")"
+    local tmp
+    tmp=$(mktemp "$path.XXXXXX") || return 1
+    if cp -f "$bak" "$tmp" && mv -f "$tmp" "$path"; then
+        return 0
     fi
+    rm -f "$tmp"
+    return 1
+}
+
+restore() {
+    restore_file "$config" "$backup"
+    restore_file "$wconfig" "$wbackup"
+    # Применяем тем же способом, каким применяли: сначала kanshi, иначе правила Hyprland
+    if command -v kanshictl >/dev/null 2>&1 && pgrep -x kanshi >/dev/null 2>&1; then
+        kanshictl reload >/dev/null 2>&1 && { rm -f "$pending"; return 0; }
+    fi
+    hyprctl reload
     rm -f "$pending"
 }
 
