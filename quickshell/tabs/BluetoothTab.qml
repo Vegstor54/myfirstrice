@@ -7,7 +7,8 @@ import ".."
 
 // Вкладка Bluetooth в выезжающем меню: включение адаптера и два списка.
 //  - «Сопряжённые»: клик подключает или отключает устройство, «Забыть» удаляет его
-//  - «Найти новые»: идёт поиск устройств рядом, клик сопрягает (через scripts/bt-pair.sh)
+//  - «Найти новые»: идёт поиск устройств рядом, клик сопрягает (через scripts/bt-pair.py).
+//    Телефонам и многим наушникам нужно сверить 6-значный код: он показывается в карточке сверху
 // Поиск работает только пока открыт список «Найти новые» и выключается при выходе из него.
 // Загружается из QuickMenu через Loader (в qmldir не регистрируется), чтобы отсутствие
 // модуля Quickshell.Bluetooth не ломало остальную оболочку.
@@ -30,6 +31,9 @@ ColumnLayout {
     property string message: ""
     // Адрес устройства, которое сопрягается сейчас (пусто — ничего не идёт)
     property string pairingAddress: ""
+    // Код сверки, который ждёт подтверждения (пусто — подтверждать нечего)
+    property string passkey: ""
+    property string pairingName: ""
 
     function deviceName(d) { return d.name || d.deviceName || d.address }
 
@@ -102,20 +106,42 @@ ColumnLayout {
     Component.onDestruction: stopDiscovery()
 
     // ---- Сопряжение новых устройств ----
+    // Скрипт ведёт сопряжение и сообщает строками: «PASSKEY 123456» (ждёт ответа yes/no на stdin) и «ERR причина»
     Process {
         id: pairProc
-        command: [tab.scripts + "/bt-pair.sh", tab.pairingAddress]
+        command: ["python3", tab.scripts + "/bt-pair.py", tab.pairingAddress]
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.startsWith("PASSKEY ")) tab.passkey = line.substring(8).trim()
+                else if (line.startsWith("ERR ")) tab.message = line.substring(4).trim()
+            }
+        }
         onExited: code => {
             tab.pairingAddress = ""
-            if (code === 0) tab.view = "paired"
-            else if (code === 2) tab.message = "Не найден bluetoothctl: установи пакет bluez-utils"
-            else tab.message = "Не удалось сопрячь. Переведи устройство в режим сопряжения и попробуй снова"
+            tab.passkey = ""
+            if (code === 0) {
+                tab.message = ""
+                tab.view = "paired"
+            } else if (code === 2) {
+                tab.message = "Не найден bluetoothctl: установи пакет bluez-utils"
+            } else if (tab.message === "") {
+                tab.message = "Не удалось сопрячь. Переведи устройство в режим сопряжения и попробуй снова"
+            }
         }
+    }
+
+    // Ответ на сверку кода: true — «совпадает», false — отмена
+    function answerPasskey(match) {
+        pairProc.write((match ? "yes" : "no") + "\n")
+        passkey = ""
     }
 
     function pair(d) {
         if (pairingAddress !== "") return
         message = ""
+        passkey = ""
+        pairingName = deviceName(d)
         pairingAddress = d.address
         pairProc.running = true
     }
@@ -200,6 +226,63 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: tab.adapter.enabled = !tab.adapter.enabled
+            }
+        }
+    }
+
+    // Сверка кода: телефон показывает такой же 6-значный код, их нужно сравнить
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: codeCol.implicitHeight + 28
+        visible: tab.passkey !== ""
+        radius: Settings.r(16)
+        color: Settings.fillActive
+        border.width: 2
+        border.color: Colors.primary
+
+        ColumnLayout {
+            id: codeCol
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 8
+
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: "Код на «" + tab.pairingName + "» должен быть таким же"
+                color: Colors.text
+                font.family: Settings.uiFontFamily
+                font.pixelSize: 13
+            }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: tab.passkey.length === 6 ? tab.passkey.substring(0, 3) + " " + tab.passkey.substring(3) : tab.passkey
+                color: Colors.primary
+                font.family: Settings.uiFontFamily
+                font.pixelSize: 34
+                font.bold: true
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                BarChip {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 38
+                    idleColor: Settings.fillHover
+                    hoverColor: Settings.fill
+                    label: "Не совпадает"
+                    onClicked: tab.answerPasskey(false)
+                }
+                BarChip {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 38
+                    selected: true
+                    label: "Совпадает"
+                    onClicked: tab.answerPasskey(true)
+                }
             }
         }
     }
