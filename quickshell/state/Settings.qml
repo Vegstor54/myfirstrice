@@ -52,9 +52,9 @@ Singleton {
     readonly property int barSideMargin: 16
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
-    // Положение самого бара: «Плавающий» всегда добавляет отступы; форма влияет только на скругление.
-    // «К краям экрана» действует лишь на сплошной бар: у островов нет общей подложки, которую можно прижать.
-    readonly property bool attached: barAttached && !islands
+    // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
+    // (они прижимаются к верхней кромке, форма влияет только на скругление).
+    readonly property bool attached: barAttached
     readonly property int barEdge: attached ? 0 : barSideMargin
     readonly property int barTop: attached ? 0 : 8
 

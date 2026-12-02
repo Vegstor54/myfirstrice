@@ -14,6 +14,9 @@ Rectangle {
     height: span ? parent.height : 0
     z: -1
     radius: Settings.barRounded ? height / 2 : 0
+    // Прижатый к кромке остров: верх плоский, скруглены только нижние углы
+    topLeftRadius: Settings.attached ? 0 : radius
+    topRightRadius: Settings.attached ? 0 : radius
     color: Colors[Settings.barColor] ?? Colors.primaryContainer
     border.width: 1
     border.color: Qt.lighter(color, 1.3)
