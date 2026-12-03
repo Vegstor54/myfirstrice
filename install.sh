@@ -2,7 +2,7 @@
 # Установка райса на Arch Linux: пакеты, ссылки из ~/.config на этот репозиторий, служба Bluetooth.
 #
 #   bash install.sh                       пакеты + ссылки + Bluetooth
-#   bash install.sh --wallpaper ~/a.png   то же и первая палитра из обоев
+#   bash install.sh --wallpaper ~/a.png   то же, но первая палитра из ваших обоев (без ключа берутся стандартные)
 #   bash install.sh --optional            ещё необязательные пакеты (packages/optional.txt)
 #   bash install.sh --no-packages         только ссылки (подходит не только Arch)
 #   bash install.sh --dry-run             ничего не менять, показать, что будет сделано
@@ -172,6 +172,11 @@ first_palette() {
         fi
     elif [ -f "$REPO/quickshell/Colors.qml" ]; then
         note "палитра уже создана"
+    elif [ -f "$REPO/wallpapers/default.jpg" ]; then
+        # Без палитры (Colors.qml) оболочка не запустится, поэтому берём стандартные обои из репозитория.
+        # Свои можно поставить потом в панели: Style -> Обои
+        note "обои не указаны, беру стандартные: wallpapers/default.jpg"
+        run bash "$CONFIG/matugen/wallpaper-sync.sh" "$REPO/wallpapers/default.jpg"
     else
         note "палитры ещё нет, её создаёт matugen из обоев. Выполните:"
         note "bash ~/.config/matugen/wallpaper-sync.sh /путь/к/обоям.png"
