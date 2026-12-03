@@ -9,7 +9,7 @@ bash ~/myfirstrice/install.sh --wallpaper ~/Pictures/wall.png
 ```
 
 Скрипт ставит пакеты из `packages/required.txt` (официальные репозитории через `pacman`, остальное из AUR через `yay` или `paru`),
-делает ссылки `~/.config/{hypr,matugen,quickshell,kitty,qt6ct}` на репозиторий, включает `bluetooth.service` и по обоям создаёт первую палитру.
+делает ссылки `~/.config/{hypr,matugen,quickshell,kitty,qt6ct}` на репозиторий, включает `bluetooth.service` и по обоям создаёт первую палитру. Если ключ `--wallpaper` не указан, берутся стандартные обои `wallpapers/default.jpg`.
 Уже существующие папки в `~/.config` не удаляются, а переезжают в `<имя>.bak-<дата>`. Повторный запуск безопасен.
 
 Ключи: `--optional` (ещё `packages/optional.txt`), `--no-packages` (только ссылки), `--dry-run` (показать, что будет сделано), `--yes` (без вопросов).
@@ -18,11 +18,13 @@ bash ~/myfirstrice/install.sh --wallpaper ~/Pictures/wall.png
 ## Первый запуск
 
 Цветовые файлы (`quickshell/Colors.qml`, `hypr/colors.lua`, `kitty/theme.conf`) создаёт matugen из обоев
-и в git их нет. После установки конфигов один раз сгенерируйте их:
+и в git их нет. `install.sh` создаёт их сам (из ваших обоев или из стандартных `wallpapers/default.jpg`).
+Чтобы пересоздать их по другим обоям:
 
 ```bash
 bash ~/.config/matugen/wallpaper-sync.sh /путь/к/обоям.png
 ```
+Без пути берутся последние поставленные обои, а если их нет, то стандартные.
 
 Настройки бара и панели лежат в `quickshell/settings.json`, его создаёт сама оболочка при первом изменении.
 
