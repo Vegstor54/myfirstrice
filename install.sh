@@ -46,6 +46,37 @@ ask()  {
 # Имена пакетов из списка (без комментариев и пустых строк)
 read_list() { sed 's/#.*//' "$1" | awk 'NF{print $1}'; }
 
+# ---------------------------------------------------------------- yay
+# Ставит yay-bin из AUR (готовый бинарник, Go собирать не нужно). Возвращает 0 при успехе.
+install_yay() {
+    say "Установка AUR-хелпера yay"
+    if [ "$(id -u)" = 0 ]; then
+        echo "    makepkg не работает от root. Запустите скрипт от обычного пользователя (с sudo)."
+        return 1
+    fi
+    ask "Поставить yay (из AUR, пакет yay-bin)?" || { note "пропущено"; return 1; }
+
+    local nc=()
+    [ "$yes" = 1 ] && nc=(--noconfirm)
+    run sudo pacman -S --needed ${nc[@]+"${nc[@]}"} git base-devel || return 1
+
+    if [ "$dry" = 1 ]; then
+        note "[dry-run] git clone https://aur.archlinux.org/yay-bin.git && makepkg -si"
+        return 0
+    fi
+
+    local tmp
+    tmp="$(mktemp -d)" || return 1
+    if git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin" \
+        && ( cd "$tmp/yay-bin" && makepkg -si ${nc[@]+"${nc[@]}"} ); then
+        rm -rf "$tmp"
+    else
+        echo "    Не удалось собрать yay. Папка с исходниками: $tmp/yay-bin"
+        return 1
+    fi
+    command -v yay >/dev/null 2>&1
+}
+
 # ---------------------------------------------------------------- пакеты
 install_packages() {
     if [ ! -f /etc/arch-release ]; then
@@ -73,6 +104,8 @@ install_packages() {
         local helper=""
         command -v yay  >/dev/null 2>&1 && helper=yay
         [ -z "$helper" ] && command -v paru >/dev/null 2>&1 && helper=paru
+        # Нет ни yay, ни paru: ставим yay сами
+        if [ -z "$helper" ] && install_yay; then helper=yay; fi
         if [ -n "$helper" ]; then
             run "$helper" -S --needed "${aur[@]}" || echo "    $helper завершился с ошибкой, продолжаю"
         else
