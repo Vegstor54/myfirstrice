@@ -205,10 +205,99 @@ Item {
     // ---- Подсказки при перетаскивании ----
     // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
     readonly property string dragZone: {
+        if (addX >= 0) return zoneAt(addX)
         if (dragKey === "" || dragOut || dragAway) return ""
         const c = dragX + widthOf(dragKey) / 2
         return c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
     }
+    function zoneAt(x) { return x < width / 3 ? "left" : x > width * 2 / 3 ? "right" : "center" }
+
+    // ---- Добавление модуля перетаскиванием из панели ----
+    // Курсор над баром с модулем из панели (в координатах бара); -1 — не над баром
+    property real addX: -1
+
+    function overBar(y) { return y >= 0 && y <= Settings.barTop + Settings.barHeight + 4 }
+
+    // Номер места в зоне: после последнего видимого соседа, чей центр левее x
+    function insertIndex(list, x) {
+        let at = 0
+        for (let j = 0; j < list.length; j++)
+            if (isVisible(list[j]) && layoutX(list[j]) + widthOf(list[j]) / 2 < x) at = j + 1
+        return at
+    }
+
+    // Где нарисовать черту вставки
+    function insertX(x) {
+        const list = layout[zoneAt(x)].filter(isVisible)
+        if (list.length === 0)
+            return zoneAt(x) === "left" ? 4 : zoneAt(x) === "right" ? width - 6 : width / 2
+        const at = insertIndex(list, x)
+        return at < list.length ? layoutX(list[at]) - gap / 2 - 1
+                                : layoutX(list[at - 1]) + widthOf(list[at - 1]) + gap / 2 - 1
+    }
+
+    function addModule(key, x) {
+        const L = {}
+        for (const z of zones) L[z] = stored[z].slice()
+
+        // Значок встаёт отдельно, а не в группу, где был до выключения
+        if (isInd(key)) {
+            const next = []
+            for (const g of groups) {
+                if (g.indexOf(key) < 0) { next.push(g); continue }
+                const rest = g.filter(m => m !== key)
+                if (rest.length > 0) {
+                    // Остаток группы занимает место прежнего первого значка
+                    for (const z of zones) {
+                        L[z] = L[z].filter(k => k !== rest[0])
+                        const i = L[z].indexOf(g[0])
+                        if (i >= 0) L[z].splice(i + 1, 0, rest[0])
+                    }
+                    next.push(rest)
+                }
+                next.push([key])
+            }
+            Settings.indGroups = serializeGroups(next)
+        }
+
+        for (const z of zones) L[z] = L[z].filter(k => k !== key)
+        const target = L[zoneAt(x)]
+        target.splice(insertIndex(target, x), 0, key)
+        writeLayout(L)
+
+        if (key === "logo") Settings.showLogo = true
+        else Settings.setModule(key, true)
+    }
+
+    Connections {
+        target: Settings
+        function onBarAddMoved(key, x, y) {
+            if (root.screenName !== Settings.barEditMonitor) return
+            root.addX = root.overBar(y) ? Math.max(0, Math.min(root.width, x - Settings.barEdge)) : -1
+            const z = root.addX >= 0 ? root.zoneAt(root.addX) : ""
+            Settings.barAddHint = z === "left" ? "Встанет слева" : z === "right" ? "Встанет справа"
+                                : z === "center" ? "Встанет по центру" : ""
+        }
+        function onBarAddDropped(key, x, y) {
+            if (root.screenName !== Settings.barEditMonitor) return
+            root.addX = -1
+            Settings.barAddHint = ""
+            if (root.overBar(y))
+                root.addModule(key, Math.max(0, Math.min(root.width, x - Settings.barEdge)))
+        }
+    }
+
+    // Черта там, куда встанет модуль из панели
+    Rectangle {
+        visible: root.addX >= 0
+        x: visible ? Math.max(0, Math.min(root.width - width, root.insertX(root.addX))) : 0
+        y: 1
+        z: 12
+        width: 3
+        height: root.height - 2
+        color: Colors.text
+    }
+
     readonly property var indNames: ({
         network: "Сеть", bluetooth: "Bluetooth", sound: "Звук", notifications: "Уведомления"
     })
@@ -239,7 +328,7 @@ Item {
             required property int index
             readonly property bool current: root.dragZone === modelData
 
-            visible: root.dragKey !== ""
+            visible: root.dragKey !== "" || root.addX >= 0
             x: index * root.width / 3 + 2
             y: 2
             z: -0.5
@@ -254,7 +343,7 @@ Item {
 
     // Место вставки: рамка там, куда элемент встанет после отпускания
     Rectangle {
-        visible: root.dragZone !== "" && root.mergeCand === ""
+        visible: root.dragKey !== "" && root.dragZone !== "" && root.mergeCand === ""
         x: visible ? root.layoutX(root.dragKey) : 0
         y: 1
         z: 9
