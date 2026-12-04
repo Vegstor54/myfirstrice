@@ -101,8 +101,9 @@ Rectangle {
                     visible: TrayState.openItem === area.modelData && TrayState.screenName === area.screenName
                     screen: modelData
                     anchors { top: true; bottom: true; left: true; right: true }
-                    // Бар сверху остаётся свободным: 8 — отступ бара от края экрана
-                    margins.top: Settings.barTop + Settings.barHeight
+                    // Бар остаётся свободным, с какой бы стороны он ни стоял
+                    margins.top: Settings.atBottom ? 0 : Settings.barGap + Settings.barHeight
+                    margins.bottom: Settings.atBottom ? Settings.barGap + Settings.barHeight : 0
                     color: "transparent"
                     exclusionMode: ExclusionMode.Ignore
                     WlrLayershell.layer: WlrLayer.Overlay
@@ -119,7 +120,7 @@ Rectangle {
                         visible: popup.origin
                         width: implicitWidth
                         height: implicitHeight
-                        y: 6
+                        y: Settings.atBottom ? popup.height - height - 6 : 6
                         x: Math.max(8, Math.min(popup.width - width - 8, area.anchorX - width / 2))
                         implicitWidth: Math.max(180, Math.min(340, col.implicitWidth + 12))
                         implicitHeight: col.implicitHeight + 12

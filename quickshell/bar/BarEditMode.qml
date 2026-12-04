@@ -10,9 +10,9 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо перетащить на панель настроек. Под баром панель настроек:
+// элемент, его надо перетащить на панель настроек. Рядом с баром панель настроек:
 //   «Модули» — список доступных модулей; настройки открываются кликом по модулю на баре;
-//   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
+//   «Вид»    — форма, положение, отступы, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
 // Выход: Esc или «Готово».
 Scope {
@@ -98,7 +98,7 @@ Scope {
     // Всё, что можно поменять в этом режиме: расположение, модули, вид, цвет и настройки модулей
     readonly property var editKeys: [
         "barLeft", "barCenter", "barRight", "indGroups", "barOff", "showLogo",
-        "barColor", "barSize", "barRounded", "barStyle", "barAttached", "uiRounded",
+        "barColor", "barSize", "barRounded", "barStyle", "barAttached", "barPosition", "uiRounded",
         "wsMode", "netStyle", "statStyle", "cpuStyle", "ramStyle", "cpuLabel", "ramLabel",
         "cpuShowTemp", "ramValue",
         "clockSeconds", "clock24", "clockDate", "clockCustom"
@@ -230,7 +230,7 @@ Scope {
                     asynchronous: true
                 }
 
-                // Затемнение: бар сверху остаётся хорошо виден
+                // Затемнение: сам бар остаётся хорошо виден
                 Rectangle {
                     anchors.fill: parent
                     color: Qt.rgba(0, 0, 0, 0.6)
@@ -243,11 +243,11 @@ Scope {
                     id: card
                     visible: win.isFocused
                     anchors.horizontalCenter: parent.horizontalCenter
-                    // Сразу под баром, чтобы не гонять мышь через весь экран
-                    anchors.top: parent.top
-                    anchors.topMargin: Settings.barHeight + Settings.barTop + 12
+                    // Вплотную к бару, чтобы не гонять мышь через весь экран
+                    readonly property int barOffset: Settings.barHeight + Settings.barGap + 12
+                    y: Settings.atBottom ? parent.height - barOffset - height : barOffset
                     width: Math.min(parent.width - 48, 720)
-                    height: Math.min(parent.height - anchors.topMargin - 24, 500)
+                    height: Math.min(parent.height - barOffset - 24, 500)
                     radius: Settings.r(24)
                     color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
                     border.width: 1
@@ -393,7 +393,8 @@ Scope {
             Rectangle {
                 visible: root.addKey !== "" && win.isFocused
                 x: root.addPos.x - width / 2
-                y: root.addPos.y + 12
+                // У нижнего бара ярлык над курсором, чтобы не уезжал за край экрана
+                y: Settings.atBottom ? root.addPos.y - 12 - height : root.addPos.y + 12
                 Behavior on x { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 Behavior on y { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 width: ghostText.implicitWidth + 24
@@ -482,7 +483,7 @@ Scope {
                                             if (!moved) {
                                                 returnTimer.stop()
                                                 root.returning = false
-                                                root.addOrigin = mc.mapToItem(null, mc.width / 2, mc.height / 2 - 28)
+                                                root.addOrigin = mc.mapToItem(null, mc.width / 2, mc.height / 2 + (Settings.atBottom ? 28 : -28))
                                             }
                                             moved = true
                                             const p = mapToItem(null, mouse.x, mouse.y)

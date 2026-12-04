@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Настройки бара: форма, положение, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
+// Настройки бара: форма, положение (сверху или снизу), отступы, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
 // Рабочие столы, часы, CPU и память настраиваются на страницах своих модулей (клик по модулю на баре в режиме редактирования).
 // Всё сохраняется в Settings (settings.json), бар меняется сразу.
 Flickable {
@@ -60,6 +60,34 @@ Flickable {
             BarChip {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
+                label: "Сверху"
+                selected: !Settings.atBottom
+                onClicked: Settings.barPosition = "top"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Снизу"
+                selected: Settings.atBottom
+                onClicked: Settings.barPosition = "bottom"
+            }
+        }
+
+        Text {
+            text: "Отступы бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 label: "Плавающий"
                 selected: !Settings.barAttached
                 onClicked: Settings.barAttached = false
@@ -75,7 +103,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "«К краям экрана»: бар занимает всю верхнюю кромку без отступов. У «Островов» он прижимает их к верхнему краю, а скругляются только нижние углы."
+            text: "«К краям экрана»: бар занимает всю кромку экрана без отступов. У «Островов» он прижимает их к краю, а скругляются только углы с другой стороны."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7

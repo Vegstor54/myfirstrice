@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import QtQuick
 import ".."
 
-// Всплывающие карточки уведомлений в правом верхнем углу, под баром.
+// Всплывающие карточки уведомлений в правом углу со стороны бара: под верхним или над нижним.
 // Показываются на мониторе, на котором сейчас курсор (сфокусированный монитор Hyprland).
 // Карточка сама исчезает через несколько секунд (срочные висят, пока их не закроют),
 // пока на неё наведён курсор, таймер стоит. В историю уведомление попадает в любом случае.
@@ -25,8 +25,12 @@ Scope {
             screen: modelData
 
             visible: NotificationState.popups.count > 0
-            anchors { top: true; right: true }
-            margins { top: Settings.barHeight + Settings.barTop + 8; right: Settings.barSideMargin }
+            anchors { top: !Settings.atBottom; bottom: Settings.atBottom; right: true }
+            margins {
+                top: Settings.atBottom ? 0 : Settings.barHeight + Settings.barGap + 8
+                bottom: Settings.atBottom ? Settings.barHeight + Settings.barGap + 8 : 0
+                right: Settings.barSideMargin
+            }
             implicitWidth: 360
             implicitHeight: column.implicitHeight
             color: "transparent"

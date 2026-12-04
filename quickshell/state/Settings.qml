@@ -13,6 +13,7 @@ Singleton {
     property alias barRounded: adapter.barRounded
     property alias barStyle: adapter.barStyle
     property alias barAttached: adapter.barAttached
+    property alias barPosition: adapter.barPosition
     property alias statStyle: adapter.statStyle
     property alias netStyle: adapter.netStyle
     property alias cpuStyle: adapter.cpuStyle
@@ -53,10 +54,14 @@ Singleton {
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
     // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
-    // (они прижимаются к верхней кромке, форма влияет только на скругление).
+    // (они прижимаются к кромке экрана, форма влияет только на скругление).
     readonly property bool attached: barAttached
     readonly property int barEdge: attached ? 0 : barSideMargin
-    readonly property int barTop: attached ? 0 : 8
+    // Край экрана, у которого стоит бар, и отступ бара от этого края. Меню и уведомления открываются с той же стороны
+    readonly property bool atBottom: barPosition === "bottom"
+    readonly property int barGap: attached ? 0 : 8
+    // Верх бара на экране высотой screenHeight
+    function barY(screenHeight) { return atBottom ? screenHeight - barGap - barHeight : barGap }
 
     // Заливка кнопок, плиток и строк вместо обводки: оттенок от цвета текста,
     // поэтому в тёмной теме светлее фона карточки, в светлой темнее
@@ -139,6 +144,8 @@ Singleton {
             property string barStyle: "solid"
             // Сплошной бар прижат к краям экрана (без отступов), независимо от скругления элементов
             property bool barAttached: false
+            // Край экрана для бара: "top" — сверху, "bottom" — снизу
+            property string barPosition: "top"
             // Вид CPU и памяти в баре по умолчанию: "text" — значок и значение, "gauge" — кольцо-«спидометр» без стрелки,
             // "bar" — сегментная полоска. Пока у модуля нет своего выбора (cpuStyle, ramStyle), берётся этот
             property string statStyle: "text"

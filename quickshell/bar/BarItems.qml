@@ -17,6 +17,7 @@ Item {
     property var clockMenu: null
     property var statMenu: null
     property string screenName: ""
+    property int screenHeight: 0
 
     readonly property int gap: 6
     // Двигать элементы можно только в режиме редактирования (BarEditMode.qml)
@@ -222,7 +223,9 @@ Item {
     // Курсор над баром с модулем из панели (в координатах бара); -1 — не над баром
     property real addX: -1
 
-    function overBar(y) { return y >= 0 && y <= Settings.barTop + Settings.barHeight + 4 }
+    // Расстояние точки экрана от того края, у которого стоит бар
+    function fromEdge(y) { return Settings.atBottom ? screenHeight - y : y }
+    function overBar(y) { return fromEdge(y) >= 0 && fromEdge(y) <= Settings.barGap + Settings.barHeight + 4 }
 
     // Номер места в зоне: после последнего видимого соседа, чей центр левее x
     function insertIndex(list, x) {
@@ -431,31 +434,31 @@ Item {
         Settings.indGroups = serializeGroups(next)
     }
 
-    // Лежит ли точка (x в координатах бара, y от верха экрана) над панелью редактирования (складом).
+    // Лежит ли точка (x в координатах бара, distance — от края экрана с баром) над панелью редактирования (складом).
     // Панель есть только на мониторе, где открыта панель редактирования; размеры те же, что в BarEditMode
-    function overRemoveZone(x, y) {
+    function overRemoveZone(x, distance) {
         if (screenName !== Settings.barEditMonitor) return false
         const screenWidth = width + 2 * Settings.barEdge
         const cardWidth = Math.min(screenWidth - 48, 720)
-        const top = Settings.barHeight + Settings.barTop
+        const barEnd = Settings.barHeight + Settings.barGap
         return Math.abs(x - width / 2) <= cardWidth / 2
-            && y >= top + 4 && y <= top + 12 + Settings.barCardHeight
+            && distance >= barEnd + 4 && distance <= barEnd + 12 + Settings.barCardHeight
     }
 
     function dragMoved(tx, ty) {
         if (dragKey === "") return
 
         const w = widthOf(dragKey)
-        const pointerY = Settings.barTop + pressY0 + ty
-        const onBar = pointerY <= Settings.barTop + Settings.barHeight + 4
+        const distance = fromEdge(Settings.barY(screenHeight) + pressY0 + ty)
+        const onBar = distance <= Settings.barGap + Settings.barHeight + 4
         // На баре элемент держится в его строке и границах, вне бара свободно идёт за курсором
         dragX = onBar ? Math.max(0, Math.min(width - w, pointerX0 + tx - grab)) : pointerX0 + tx - grab
         dragY = onBar ? 0 : ty
         const c = dragX + w / 2
 
         // Курсор над складом: раскладку не трогаем, при отпускании элемент уберётся из бара.
-        // Просто потянуть вниз мимо зоны ничего не удаляет
-        dragOut = overRemoveZone(pointerX0 + tx, pointerY)
+        // Просто увести мимо бара и склада ничего не удаляет
+        dragOut = overRemoveZone(pointerX0 + tx, distance)
         dragAway = !onBar && !dragOut
         // Неверное место: предварительную раскладку возвращаем к сохранённой
         if (dragAway) preview = stored

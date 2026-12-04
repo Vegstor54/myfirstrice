@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// Карточка меню под баром, которая «вырастает» из элемента бара: из его «таблетки» плавно
+// Карточка меню у бара (под верхним, над нижним), которая «вырастает» из элемента бара: из его «таблетки» плавно
 // меняются положение, размер, скругление и цвет. Закрывается обратным превращением.
 // Содержимое сразу разложено в конечном размере (не пересчитывается на каждом кадре) и проявляется во второй половине.
 Rectangle {
@@ -31,12 +31,14 @@ Rectangle {
     // Конечное положение: под anchorX, но не выходя за края экрана
     readonly property real openX: Math.max(Settings.barSideMargin,
         Math.min(parent.width - openWidth - Settings.barSideMargin, anchorX - openWidth / 2))
-    readonly property real openY: Settings.barTop + Settings.barHeight + 8
+    readonly property real openY: Settings.atBottom
+        ? Settings.barY(parent.height) - 8 - openHeight
+        : Settings.barGap + Settings.barHeight + 8
     // Начальная «таблетка» внутри бара
     readonly property real pillHeight: Settings.barHeight - 8
     readonly property real pillWidth: sourceWidth > 0 ? sourceWidth : 96
     readonly property real pillX: sourceWidth > 0 ? sourceX : openX + (openWidth - pillWidth) / 2
-    readonly property real pillY: Settings.barTop + 4
+    readonly property real pillY: Settings.barY(parent.height) + 4
 
     x: mix(pillX, openX, progress)
     y: mix(pillY, openY, progress)
@@ -84,6 +86,8 @@ Rectangle {
     Item {
         id: holder
         anchors.horizontalCenter: parent.horizontalCenter
+        // У нижнего бара содержимое держится за нижний край карточки: она растёт вверх
+        y: Settings.atBottom ? card.height - height : 0
         width: card.openWidth
         height: card.openHeight
         opacity: card.clamp01((card.progress - 0.45) / 0.5)
