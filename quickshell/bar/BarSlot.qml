@@ -27,15 +27,15 @@ Item {
     scale: host.layoutScale * (host.mergeTarget === key ? 1.15 : dragging && host.mergeTarget !== "" ? 0.85 : 1)
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
-    // Какой значок группы стоит под x (в координатах элемента); для вытаскивания из группы
-    function moduleAt(x) {
-        const c = holder.children[0]
-        return c && c.moduleAt ? c.moduleAt(x) : ""
-    }
-
     // Остальные элементы плавно сдвигаются; сам перетаскиваемый идёт строго за мышью
     x: dragging ? host.dragX : host.layoutX(key)
     Behavior on x {
+        enabled: !slot.dragging
+        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+    }
+
+    y: dragging ? host.dragY : 0
+    Behavior on y {
         enabled: !slot.dragging
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
@@ -65,13 +65,21 @@ Item {
         cursorShape: slot.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
     }
 
+    // Правый клик разъединяет группу значков
+    TapHandler {
+        enabled: slot.host.editing
+        acceptedButtons: Qt.RightButton
+        onTapped: slot.host.ungroup(slot.key)
+    }
+
     DragHandler {
         enabled: slot.host.editing
+        acceptedButtons: Qt.LeftButton
         target: null
         xAxis.enabled: true
         yAxis.enabled: true
         onActiveChanged: {
-            if (active) slot.host.beginDrag(slot, centroid.pressPosition.x)
+            if (active) slot.host.beginDrag(slot, centroid.pressPosition.x, centroid.pressPosition.y)
             else slot.host.endDrag()
         }
         onTranslationChanged: {

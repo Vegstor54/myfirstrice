@@ -73,6 +73,16 @@ Singleton {
 
     // Открыт ли режим редактирования бара (BarEditMode.qml); в файл не сохраняется
     property bool barEditing: false
+    // Что произойдёт, если отпустить перетаскиваемый элемент бара; в файл не сохраняется
+    property string barDragHint: ""
+    // Перетаскивание выключенного модуля из панели в бар: координаты от левого верхнего угла экрана.
+    // barAddHint — куда он встанет (пишет BarItems), пусто — здесь отпускать некуда
+    signal barAddMoved(string key, real x, real y)
+    signal barAddDropped(string key, real x, real y)
+    property string barAddHint: ""
+    // Монитор с панелью редактирования и высота зоны «Убрать» в её верхней части
+    property string barEditMonitor: ""
+    readonly property int barRemoveHeight: 64
 
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }

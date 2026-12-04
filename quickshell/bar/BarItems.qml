@@ -75,9 +75,7 @@ Item {
     // Settings.indGroups: группы через "|", значки в группе через ",".
     readonly property var indOrder: ["network", "bluetooth", "sound", "notifications"]
 
-    // Во время перетаскивания группы могут меняться (значок вытащили из группы)
-    property var groupsDraft: null
-    readonly property var groups: groupsDraft !== null ? groupsDraft : parseGroups(Settings.indGroups)
+    readonly property var groups: parseGroups(Settings.indGroups)
 
     function isInd(k) { return indOrder.indexOf(k) >= 0 }
 
@@ -204,6 +202,175 @@ Item {
         return x
     }
 
+    // ---- Подсказки при перетаскивании ----
+    // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
+    readonly property string dragZone: {
+        if (addX >= 0) return zoneAt(addX)
+        if (dragKey === "" || dragOut || dragAway) return ""
+        const c = dragX + widthOf(dragKey) / 2
+        return c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
+    }
+    function zoneAt(x) { return x < width / 3 ? "left" : x > width * 2 / 3 ? "right" : "center" }
+
+    // ---- Добавление модуля перетаскиванием из панели ----
+    // Курсор над баром с модулем из панели (в координатах бара); -1 — не над баром
+    property real addX: -1
+
+    function overBar(y) { return y >= 0 && y <= Settings.barTop + Settings.barHeight + 4 }
+
+    // Номер места в зоне: после последнего видимого соседа, чей центр левее x
+    function insertIndex(list, x) {
+        let at = 0
+        for (let j = 0; j < list.length; j++)
+            if (isVisible(list[j]) && layoutX(list[j]) + widthOf(list[j]) / 2 < x) at = j + 1
+        return at
+    }
+
+    // Где нарисовать черту вставки
+    function insertX(x) {
+        const list = layout[zoneAt(x)].filter(isVisible)
+        if (list.length === 0)
+            return zoneAt(x) === "left" ? 4 : zoneAt(x) === "right" ? width - 6 : width / 2
+        const at = insertIndex(list, x)
+        return at < list.length ? layoutX(list[at]) - gap / 2 - 1
+                                : layoutX(list[at - 1]) + widthOf(list[at - 1]) + gap / 2 - 1
+    }
+
+    function addModule(key, x) {
+        const L = {}
+        for (const z of zones) L[z] = stored[z].slice()
+
+        // Значок встаёт отдельно, а не в группу, где был до выключения
+        if (isInd(key)) {
+            const next = []
+            for (const g of groups) {
+                if (g.indexOf(key) < 0) { next.push(g); continue }
+                const rest = g.filter(m => m !== key)
+                // Если добавляемый был первым в группе, остаток занимает его место
+                if (rest.length > 0 && g[0] === key) {
+                    for (const z of zones) {
+                        L[z] = L[z].filter(k => k !== rest[0])
+                        const i = L[z].indexOf(g[0])
+                        if (i >= 0) L[z].splice(i + 1, 0, rest[0])
+                    }
+                }
+                if (rest.length > 0) next.push(rest)
+                next.push([key])
+            }
+            Settings.indGroups = serializeGroups(next)
+        }
+
+        for (const z of zones) L[z] = L[z].filter(k => k !== key)
+        const target = L[zoneAt(x)]
+        target.splice(insertIndex(target, x), 0, key)
+        writeLayout(L)
+
+        if (key === "logo") Settings.showLogo = true
+        else Settings.setModule(key, true)
+    }
+
+    Connections {
+        target: Settings
+        function onBarAddMoved(key, x, y) {
+            if (root.screenName !== Settings.barEditMonitor) return
+            root.addX = root.overBar(y) ? Math.max(0, Math.min(root.width, x - Settings.barEdge)) : -1
+            const z = root.addX >= 0 ? root.zoneAt(root.addX) : ""
+            Settings.barAddHint = z === "left" ? "Встанет слева" : z === "right" ? "Встанет справа"
+                                : z === "center" ? "Встанет по центру" : ""
+        }
+        function onBarAddDropped(key, x, y) {
+            if (root.screenName !== Settings.barEditMonitor) return
+            root.addX = -1
+            Settings.barAddHint = ""
+            if (root.overBar(y))
+                root.addModule(key, Math.max(0, Math.min(root.width, x - Settings.barEdge)))
+        }
+    }
+
+    // Черта там, куда встанет модуль из панели
+    Rectangle {
+        visible: root.addX >= 0
+        x: visible ? Math.max(0, Math.min(root.width - width, root.insertX(root.addX))) : 0
+        y: 1
+        z: 12
+        width: 3
+        height: root.height - 2
+        color: Colors.text
+    }
+
+    readonly property var indNames: ({
+        network: "Сеть", bluetooth: "Bluetooth", sound: "Звук", notifications: "Уведомления"
+    })
+    // Что произойдёт, если отпустить сейчас: этот текст показывает панель в BarEditMode
+    readonly property string dragHint: {
+        if (dragKey === "") return ""
+        if (dragOut) return "Отпустите, чтобы убрать из бара"
+        if (dragAway) return "Сюда нельзя: элемент вернётся на место"
+        if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
+        if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"
+        return dragZone === "left" ? "Встанет слева" : dragZone === "right" ? "Встанет справа" : "Встанет по центру"
+    }
+
+    // У каждого монитора свой бар: подсказку пишет только тот, где тащат
+    Binding {
+        target: Settings
+        property: "barDragHint"
+        value: root.dragHint
+        when: root.dragKey !== ""
+    }
+
+    // Три зоны: видны во время перетаскивания, выбранная подсвечена
+    Repeater {
+        model: root.zones
+
+        Rectangle {
+            required property string modelData
+            required property int index
+            readonly property bool current: root.dragZone === modelData
+
+            visible: root.dragKey !== "" || root.addX >= 0
+            x: index * root.width / 3 + 2
+            y: 2
+            z: -0.5
+            width: root.width / 3 - 4
+            height: root.height - 4
+            radius: Settings.barRounded ? height / 2 : 0
+            color: Qt.alpha(Colors.primary, current ? 0.28 : 0.06)
+            border.width: 1
+            border.color: Qt.alpha(Colors.text, current ? 0.7 : 0.25)
+        }
+    }
+
+    // Место вставки: рамка там, куда элемент встанет после отпускания
+    Rectangle {
+        visible: root.dragKey !== "" && root.dragZone !== "" && root.mergeCand === ""
+        x: visible ? root.layoutX(root.dragKey) : 0
+        y: 1
+        z: 9
+        width: visible ? root.widthOf(root.dragKey) : 0
+        height: root.height - 2
+        radius: Settings.barRounded ? height / 2 : 0
+        color: "transparent"
+        border.width: 2
+        border.color: Colors.text
+        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    }
+
+    // Цель объединения: тонкая рамка, пока идёт пауза, затем яркая
+    Rectangle {
+        readonly property bool ready: root.mergeTarget !== ""
+        visible: root.mergeCand !== ""
+        x: visible ? root.layoutX(root.mergeCand) - 2 : 0
+        y: 1
+        z: 11
+        width: visible ? root.widthOf(root.mergeCand) + 4 : 0
+        height: root.height - 2
+        radius: Settings.barRounded ? height / 2 : 0
+        color: Qt.alpha(Colors.primary, ready ? 0.3 : 0)
+        border.width: ready ? 2 : 1
+        border.color: ready ? Colors.text : Qt.alpha(Colors.text, 0.5)
+    }
+
     // ---- Перетаскивание ----
     property string dragKey: ""
     property real dragX: 0
@@ -211,57 +378,82 @@ Item {
     // (grab < 0 — держать за середину)
     property real pointerX0: 0
     property real grab: 0
-    // Значок внутри группы, за который взялись (его можно вытащить из группы)
-    property string pressedModule: ""
     // Над каким значком завис перетаскиваемый (mergeCand) и готов ли он к слиянию (mergeTarget)
     property string mergeCand: ""
     property string mergeTarget: ""
-    // Элемент утащили вниз за пределы бара: при отпускании он уберётся
+    // Элемент держат над зоной «Убрать» (BarEditMode): при отпускании он уберётся
     property bool dragOut: false
+    // Элемент не над баром и не над зоной «Убрать»: при отпускании вернётся, где был
+    property bool dragAway: false
+    // Смещение перетаскиваемого элемента от бара по вертикали
+    property real dragY: 0
 
-    function beginDrag(slot, pressX) {
+    // Высота курсора в окне бара в момент нажатия
+    property real pressY0: 0
+
+    function beginDrag(slot, pressX, pressY) {
+        pressY0 = pressY
         pointerX0 = layoutX(slot.key) + pressX
         grab = pressX
-        pressedModule = slot.moduleAt(pressX)
         dragX = layoutX(slot.key)
         mergeCand = ""
         mergeTarget = ""
         dragOut = false
+        dragAway = false
+        dragY = 0
         dragKey = slot.key
         preview = layout
     }
 
-    // Вытаскивает значок из группы: он становится отдельной «таблеткой», и перетаскивание
-    // продолжается уже с ним
-    function detach(module) {
+    // Правый клик по группе в режиме редактирования: все значки снова по отдельности,
+    // на том же месте и в том же порядке
+    function ungroup(leader) {
+        const g = groupOf(leader)
+        if (!g || g.length < 2) return
+
+        const L = {}
+        for (const z of zones) L[z] = stored[z].filter(k => k === leader || g.indexOf(k) < 0)
+        const z = zones.find(z => L[z].indexOf(leader) >= 0)
+        if (z !== undefined) L[z].splice(L[z].indexOf(leader) + 1, 0, ...g.slice(1))
+
         const next = []
-        for (const g of groups) {
-            if (g[0] === dragKey) {
-                next.push(g.filter(m => m !== module))
-                next.push([module])
-            } else next.push(g)
+        for (const other of groups) {
+            if (other[0] === leader) for (const m of other) next.push([m])
+            else next.push(other)
         }
-        groupsDraft = next
-        dragKey = module
-        pressedModule = ""
-        grab = -1
+        writeLayout(L)
+        Settings.indGroups = serializeGroups(next)
+    }
+
+    // Лежит ли точка (x в координатах бара, y от верха экрана) в зоне «Убрать».
+    // Зона есть только на мониторе, где открыта панель редактирования; размеры те же, что в BarEditMode
+    function overRemoveZone(x, y) {
+        if (screenName !== Settings.barEditMonitor) return false
+        const screenWidth = width + 2 * Settings.barEdge
+        const cardWidth = Math.min(screenWidth - 48, 720)
+        const top = Settings.barHeight + Settings.barTop
+        return Math.abs(x - width / 2) <= cardWidth / 2
+            && y >= top + 4 && y <= top + 12 + Settings.barRemoveHeight
     }
 
     function dragMoved(tx, ty) {
         if (dragKey === "") return
 
-        // Потянули значок из группы вниз или вверх: вынимаем его
-        const own = groupOf(dragKey)
-        if (own && own.length > 1 && pressedModule !== "" && Math.abs(ty) > Settings.barHeight * 0.6)
-            detach(pressedModule)
-
         const w = widthOf(dragKey)
-        dragX = Math.max(0, Math.min(width - w, pointerX0 + tx - (grab < 0 ? w / 2 : grab)))
+        const pointerY = Settings.barTop + pressY0 + ty
+        const onBar = pointerY <= Settings.barTop + Settings.barHeight + 4
+        // На баре элемент держится в его строке и границах, вне бара свободно идёт за курсором
+        dragX = onBar ? Math.max(0, Math.min(width - w, pointerX0 + tx - grab)) : pointerX0 + tx - grab
+        dragY = onBar ? 0 : ty
         const c = dragX + w / 2
 
-        // Утащили вниз: раскладку не трогаем, при отпускании элемент уберётся из бара
-        dragOut = ty > Settings.barHeight * 1.8
-        if (dragOut) {
+        // Курсор над зоной «Убрать»: раскладку не трогаем, при отпускании элемент уберётся из бара.
+        // Просто потянуть вниз мимо зоны ничего не удаляет
+        dragOut = overRemoveZone(pointerX0 + tx, pointerY)
+        dragAway = !onBar && !dragOut
+        // Неверное место: предварительную раскладку возвращаем к сохранённой
+        if (dragAway) preview = stored
+        if (dragOut || dragAway) {
             if (mergeCand !== "") {
                 mergeCand = ""
                 mergeTarget = ""
@@ -319,8 +511,8 @@ Item {
     }
 
     // Бросили на значок: группа key вливается в группу target и встаёт сразу после неё
-    function merge(key, target, draft) {
-        const gs = draft !== null ? draft : parseGroups(Settings.indGroups)
+    function merge(key, target) {
+        const gs = parseGroups(Settings.indGroups)
         const ga = gs.find(g => g[0] === key)
         const gt = gs.find(g => g[0] === target)
         if (!ga || !gt) return
@@ -340,23 +532,22 @@ Item {
         const key = dragKey
         const target = mergeTarget
         const p = preview
-        const draft = groupsDraft
         const out = dragOut
+        const away = dragAway
         const members = [key].concat(followers(key))
         mergeTimer.stop()
         dragKey = ""
         mergeCand = ""
         mergeTarget = ""
         dragOut = false
+        dragAway = false
         preview = null
-        groupsDraft = null
 
+        if (away) return
         if (target !== "") {
-            merge(key, target, draft)
+            merge(key, target)
             return
         }
-        if (draft !== null && serializeGroups(draft) !== serializeGroups(parseGroups(Settings.indGroups)))
-            Settings.indGroups = serializeGroups(draft)
         if (out) {
             for (const m of members) {
                 if (m === "logo") Settings.showLogo = false

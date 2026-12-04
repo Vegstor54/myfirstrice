@@ -10,7 +10,7 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо утащить вниз. Под баром панель настроек:
+// элемент, его надо перетащить в зону «Убрать». Под баром панель настроек:
 //   «Модули» — включить или выключить модуль, шестерёнка открывает настройки модуля;
 //   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
@@ -54,6 +54,10 @@ Scope {
     }
 
     function exit() { Settings.barEditing = false }
+
+    // Модуль, который тащат из панели, и положение курсора на экране
+    property string addKey: ""
+    property point addPos: Qt.point(0, 0)
 
     // ---- Отмена ----
     // Всё, что можно поменять в этом режиме: расположение, модули, вид, цвет и настройки модулей
@@ -127,6 +131,7 @@ Scope {
             root.committed = root.current
             root.history = []
             root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            Settings.barEditMonitor = root.anchorMonitor
             root.page = "modules"
             root.modulePage = ""
         }
@@ -215,6 +220,29 @@ Scope {
 
                     MouseArea { anchors.fill: parent }
 
+                    // Зона «Убрать»: поверх шапки, пока что-то перетаскивают в баре
+                    Rectangle {
+                        anchors { top: parent.top; left: parent.left; right: parent.right }
+                        height: Settings.barRemoveHeight
+                        z: 5
+                        visible: Settings.barDragHint !== ""
+                        radius: card.radius
+                        // Подсказка этой строкой означает, что курсор уже над зоной (см. BarItems.dragHint)
+                        readonly property bool over: Settings.barDragHint.indexOf("убрать из бара") >= 0
+                        color: over ? Colors.error : Colors.surfaceContainerHighest
+                        border.width: 2
+                        border.color: Colors.error
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.over ? "Отпустите, чтобы убрать" : "Убрать: перетащите сюда"
+                            color: parent.over ? Colors.surface : Colors.text
+                            font.family: Settings.uiFontFamily
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 20
@@ -288,8 +316,9 @@ Scope {
 
                         Text {
                             Layout.fillWidth: true
-                            visible: root.modulePage === ""
-                            text: "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc закрывает режим."
+                            visible: root.modulePage === "" || Settings.barDragHint !== ""
+                            text: Settings.barDragHint !== "" ? Settings.barDragHint
+                                : "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, перетащите его в зону «Убрать», которая появится под баром. Выключенный модуль можно перетащить из списка прямо на нужное место в баре. Правый клик по группе значков разъединяет её. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
                             opacity: 0.65
@@ -310,6 +339,27 @@ Scope {
                                            : modulesPage
                         }
                     }
+                }
+            }
+
+            // Модуль под курсором, пока его тащат из панели
+            Rectangle {
+                visible: root.addKey !== "" && win.isFocused
+                x: root.addPos.x - width / 2
+                y: root.addPos.y + 12
+                width: ghostText.implicitWidth + 24
+                height: 32
+                radius: Settings.r(16)
+                color: Colors.primary
+
+                Text {
+                    id: ghostText
+                    anchors.centerIn: parent
+                    text: root.labelOf(root.addKey)
+                          + (Settings.barAddHint !== "" ? " · " + Settings.barAddHint : "")
+                    color: Colors.textOnPrimary
+                    font.family: Settings.uiFontFamily
+                    font.pixelSize: 13
                 }
             }
 
@@ -349,12 +399,41 @@ Scope {
                                          : Settings.fill
                                     border.width: 0
 
+                                    // Клик включает и выключает. Выключенный модуль можно ещё и перетащить в бар
                                     MouseArea {
                                         id: mcMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.setVisible(mc.modelData.id, !mc.on)
+                                        preventStealing: !mc.on
+
+                                        property point start
+                                        property bool moved: false
+
+                                        onPressed: mouse => {
+                                            start = Qt.point(mouse.x, mouse.y)
+                                            moved = false
+                                        }
+                                        onPositionChanged: mouse => {
+                                            if (!pressed || mc.on) return
+                                            if (!moved && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 8) return
+                                            moved = true
+                                            const p = mapToItem(null, mouse.x, mouse.y)
+                                            root.addKey = mc.modelData.id
+                                            root.addPos = p
+                                            Settings.barAddMoved(mc.modelData.id, p.x, p.y)
+                                        }
+                                        onReleased: mouse => {
+                                            if (!moved) return
+                                            const p = mapToItem(null, mouse.x, mouse.y)
+                                            root.addKey = ""
+                                            Settings.barAddDropped(mc.modelData.id, p.x, p.y)
+                                        }
+                                        onCanceled: {
+                                            root.addKey = ""
+                                            Settings.barAddMoved(mc.modelData.id, -1, -1)
+                                        }
+                                        onClicked: if (!moved) root.setVisible(mc.modelData.id, !mc.on)
                                     }
 
                                     Text {
