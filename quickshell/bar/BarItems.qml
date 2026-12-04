@@ -310,7 +310,7 @@ Item {
     // Что произойдёт, если отпустить сейчас: этот текст показывает панель в BarEditMode
     readonly property string dragHint: {
         if (dragKey === "") return ""
-        if (dragOut) return "Отпустите, чтобы положить на склад"
+        if (dragOut) return "Отпустите, чтобы убрать из бара"
         if (dragAway) return "Сюда нельзя: элемент вернётся на место"
         if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
         if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"

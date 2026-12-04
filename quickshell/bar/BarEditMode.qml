@@ -10,8 +10,8 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо перетащить на склад в панели. Под баром панель настроек:
-//   «Модули» — склад убранных модулей; настройки открываются кликом по модулю на баре;
+// элемент, его надо перетащить на панель настроек. Под баром панель настроек:
+//   «Модули» — список доступных модулей; настройки открываются кликом по модулю на баре;
 //   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
 // Выход: Esc или «Готово».
@@ -267,7 +267,7 @@ Scope {
                         z: 5
                         visible: Settings.barDragHint !== ""
                         radius: card.radius
-                        readonly property bool over: Settings.barDragHint.indexOf("на склад") >= 0
+                        readonly property bool over: Settings.barDragHint.indexOf("убрать из бара") >= 0
                         color: Qt.alpha(Colors.primary, over ? 0.25 : 0)
                         border.width: over ? 3 : 1
                         border.color: Colors.primary
@@ -282,7 +282,7 @@ Scope {
                             Text {
                                 id: stockText
                                 anchors.centerIn: parent
-                                text: parent.parent.over ? "Отпустите, чтобы положить на склад" : "Перетащите сюда, чтобы убрать"
+                                text: parent.parent.over ? "Отпустите, чтобы убрать из бара" : "Перетащите сюда, чтобы убрать"
                                 color: Colors.textOnPrimary
                                 font.family: Settings.uiFontFamily
                                 font.pixelSize: 13
@@ -365,7 +365,7 @@ Scope {
                             Layout.fillWidth: true
                             visible: root.modulePage === "" || Settings.barDragHint !== ""
                             text: Settings.barDragHint !== "" ? Settings.barDragHint
-                                : "Перетаскивайте модули по бару и со склада на бар. Чтобы убрать, перетащите модуль на эту панель. Клик по модулю открывает настройки, правый клик по группе разъединяет её. Esc закрывает режим."
+                                : "Перетаскивайте модули по бару и из списка на бар. Чтобы убрать, перетащите модуль на эту панель. Клик по модулю открывает настройки, правый клик по группе разъединяет её. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
                             opacity: 0.65
@@ -429,7 +429,7 @@ Scope {
 
                         // Склад: только то, чего нет на баре. Модуль берут отсюда перетаскиванием
                         Text {
-                            text: root.stock.length > 0 ? "Склад" : "Склад пуст: все модули на баре"
+                            text: root.stock.length > 0 ? "Доступные модули" : "Все модули уже на баре"
                             color: Colors.text
                             font.family: Settings.uiFontFamily
                             font.pixelSize: 14
