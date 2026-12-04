@@ -10,7 +10,7 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо утащить вниз. Внизу экрана панель настроек:
+// элемент, его надо утащить вниз. Под баром панель настроек:
 //   «Модули» — включить или выключить модуль, шестерёнка открывает настройки модуля;
 //   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
@@ -55,10 +55,77 @@ Scope {
 
     function exit() { Settings.barEditing = false }
 
+    // ---- Отмена ----
+    // Всё, что можно поменять в этом режиме: расположение, модули, вид, цвет и настройки модулей
+    readonly property var editKeys: [
+        "barLeft", "barCenter", "barRight", "indGroups", "barOff", "showLogo",
+        "barColor", "barSize", "barRounded", "barStyle", "barAttached", "uiRounded",
+        "wsMode", "netStyle", "statStyle", "cpuStyle", "ramStyle", "cpuLabel", "ramLabel",
+        "cpuShowTemp", "ramValue",
+        "clockSeconds", "clock24", "clockDate", "clockCustom"
+    ]
+    // Текущие значения одной строкой: меняется при любом изменении из editKeys
+    readonly property string current: {
+        const o = {}
+        for (const k of editKeys) o[k] = Settings[k]
+        return JSON.stringify(o)
+    }
+    property string initial: ""     // как было при входе в режим
+    property string committed: ""   // последний записанный шаг
+    property var history: []        // предыдущие шаги
+
+    readonly property bool canUndo: history.length > 0 || current !== committed
+    readonly property bool canRevert: initial !== "" && current !== initial
+
+    // Одно действие меняет несколько настроек подряд, поэтому шаг записывается после паузы
+    onCurrentChanged: if (Settings.barEditing) stepTimer.restart()
+
+    Timer {
+        id: stepTimer
+        interval: 300
+        onTriggered: root.commit()
+    }
+
+    function commit() {
+        stepTimer.stop()
+        if (current === committed) return
+        history = history.concat([committed])
+        committed = current
+    }
+
+    function apply(data) {
+        const o = JSON.parse(data)
+        for (const k of editKeys)
+            if (Settings[k] !== o[k]) Settings[k] = o[k]
+        stepTimer.stop()
+    }
+
+    function undo() {
+        commit()
+        if (history.length === 0) return
+        const previous = history[history.length - 1]
+        history = history.slice(0, -1)
+        committed = previous
+        apply(previous)
+    }
+
+    // Возврат к состоянию на входе; сам тоже отменяется кнопкой «Отменить»
+    function revert() {
+        commit()
+        apply(initial)
+        commit()
+    }
+
     Connections {
         target: Settings
         function onBarEditingChanged() {
-            if (!Settings.barEditing) return
+            if (!Settings.barEditing) {
+                stepTimer.stop()
+                return
+            }
+            root.initial = root.current
+            root.committed = root.current
+            root.history = []
             root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
             root.page = "modules"
             root.modulePage = ""
@@ -136,10 +203,11 @@ Scope {
                     id: card
                     visible: win.isFocused
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 48
+                    // Сразу под баром, чтобы не гонять мышь через весь экран
+                    anchors.top: parent.top
+                    anchors.topMargin: Settings.barHeight + Settings.barTop + 12
                     width: Math.min(parent.width - 48, 720)
-                    height: Math.min(parent.height - 160, 500)
+                    height: Math.min(parent.height - anchors.topMargin - 24, 500)
                     radius: Settings.r(24)
                     color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
                     border.width: 1
@@ -193,6 +261,29 @@ Scope {
                                 label: "Готово"
                                 onClicked: root.exit()
                             }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            BarChip {
+                                Layout.preferredWidth: 130
+                                Layout.preferredHeight: 32
+                                enabled: root.canUndo
+                                opacity: enabled ? 1 : 0.4
+                                label: "Отменить"
+                                onClicked: root.undo()
+                            }
+                            BarChip {
+                                Layout.preferredWidth: 170
+                                Layout.preferredHeight: 32
+                                enabled: root.canRevert
+                                opacity: enabled ? 1 : 0.4
+                                label: "Вернуть как было"
+                                onClicked: root.revert()
+                            }
+                            Item { Layout.fillWidth: true }
                         }
 
                         Text {
