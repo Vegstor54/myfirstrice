@@ -73,6 +73,8 @@ Singleton {
 
     // Открыт ли режим редактирования бара (BarEditMode.qml); в файл не сохраняется
     property bool barEditing: false
+    // Что произойдёт, если отпустить перетаскиваемый элемент бара; в файл не сохраняется
+    property string barDragHint: ""
 
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }

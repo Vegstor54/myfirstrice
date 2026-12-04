@@ -204,6 +204,85 @@ Item {
         return x
     }
 
+    // ---- Подсказки при перетаскивании ----
+    // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
+    readonly property string dragZone: {
+        if (dragKey === "" || dragOut) return ""
+        const c = dragX + widthOf(dragKey) / 2
+        return c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
+    }
+    readonly property var indNames: ({
+        network: "Сеть", bluetooth: "Bluetooth", sound: "Звук", notifications: "Уведомления"
+    })
+    // Что произойдёт, если отпустить сейчас: этот текст показывает панель в BarEditMode
+    readonly property string dragHint: {
+        if (dragKey === "") return ""
+        if (dragOut) return "Отпустите, чтобы убрать из бара"
+        if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
+        if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"
+        return dragZone === "left" ? "Встанет слева" : dragZone === "right" ? "Встанет справа" : "Встанет по центру"
+    }
+
+    // У каждого монитора свой бар: подсказку пишет только тот, где тащат
+    Binding {
+        target: Settings
+        property: "barDragHint"
+        value: root.dragHint
+        when: root.dragKey !== ""
+    }
+
+    // Три зоны: видны во время перетаскивания, выбранная подсвечена
+    Repeater {
+        model: root.zones
+
+        Rectangle {
+            required property string modelData
+            required property int index
+            readonly property bool current: root.dragZone === modelData
+
+            visible: root.dragKey !== ""
+            x: index * root.width / 3 + 2
+            y: 2
+            z: -0.5
+            width: root.width / 3 - 4
+            height: root.height - 4
+            radius: Settings.barRounded ? height / 2 : 0
+            color: Qt.alpha(Colors.primary, current ? 0.28 : 0.06)
+            border.width: 1
+            border.color: Qt.alpha(Colors.text, current ? 0.7 : 0.25)
+        }
+    }
+
+    // Место вставки: рамка там, куда элемент встанет после отпускания
+    Rectangle {
+        visible: root.dragZone !== "" && root.mergeCand === ""
+        x: visible ? root.layoutX(root.dragKey) : 0
+        y: 1
+        z: 9
+        width: visible ? root.widthOf(root.dragKey) : 0
+        height: root.height - 2
+        radius: Settings.barRounded ? height / 2 : 0
+        color: "transparent"
+        border.width: 2
+        border.color: Colors.text
+        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    }
+
+    // Цель объединения: тонкая рамка, пока идёт пауза, затем яркая
+    Rectangle {
+        readonly property bool ready: root.mergeTarget !== ""
+        visible: root.mergeCand !== ""
+        x: visible ? root.layoutX(root.mergeCand) - 2 : 0
+        y: 1
+        z: 11
+        width: visible ? root.widthOf(root.mergeCand) + 4 : 0
+        height: root.height - 2
+        radius: Settings.barRounded ? height / 2 : 0
+        color: Qt.alpha(Colors.primary, ready ? 0.3 : 0)
+        border.width: ready ? 2 : 1
+        border.color: ready ? Colors.text : Qt.alpha(Colors.text, 0.5)
+    }
+
     // ---- Перетаскивание ----
     property string dragKey: ""
     property real dragX: 0

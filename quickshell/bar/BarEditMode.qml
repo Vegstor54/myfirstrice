@@ -288,8 +288,9 @@ Scope {
 
                         Text {
                             Layout.fillWidth: true
-                            visible: root.modulePage === ""
-                            text: "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc закрывает режим."
+                            visible: root.modulePage === "" || Settings.barDragHint !== ""
+                            text: Settings.barDragHint !== "" ? Settings.barDragHint
+                                : "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
                             opacity: 0.65
