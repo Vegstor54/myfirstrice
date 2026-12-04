@@ -103,6 +103,12 @@ Item {
         return g.filter(m => Settings.moduleOn(m) && (m !== "bluetooth" || SysState.hasBluetooth))
     }
 
+    // У группы настройки есть только у «Сети»
+    function openSettings(key) {
+        const g = groupOf(key)
+        Settings.barModuleClicked(g && g.indexOf("network") >= 0 ? "network" : key)
+    }
+
     // ---- Позиции ----
     function isVisible(k) { return slots[k].visible }
     function naturalWidthOf(k) { return slots[k].width }
@@ -304,7 +310,7 @@ Item {
     // Что произойдёт, если отпустить сейчас: этот текст показывает панель в BarEditMode
     readonly property string dragHint: {
         if (dragKey === "") return ""
-        if (dragOut) return "Отпустите, чтобы убрать из бара"
+        if (dragOut) return "Отпустите, чтобы положить на склад"
         if (dragAway) return "Сюда нельзя: элемент вернётся на место"
         if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
         if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"
@@ -381,9 +387,9 @@ Item {
     // Над каким значком завис перетаскиваемый (mergeCand) и готов ли он к слиянию (mergeTarget)
     property string mergeCand: ""
     property string mergeTarget: ""
-    // Элемент держат над зоной «Убрать» (BarEditMode): при отпускании он уберётся
+    // Элемент держат над складом (BarEditMode): при отпускании он уберётся
     property bool dragOut: false
-    // Элемент не над баром и не над зоной «Убрать»: при отпускании вернётся, где был
+    // Элемент не над баром и не над складом: при отпускании вернётся, где был
     property bool dragAway: false
     // Смещение перетаскиваемого элемента от бара по вертикали
     property real dragY: 0
@@ -425,15 +431,15 @@ Item {
         Settings.indGroups = serializeGroups(next)
     }
 
-    // Лежит ли точка (x в координатах бара, y от верха экрана) в зоне «Убрать».
-    // Зона есть только на мониторе, где открыта панель редактирования; размеры те же, что в BarEditMode
+    // Лежит ли точка (x в координатах бара, y от верха экрана) над панелью редактирования (складом).
+    // Панель есть только на мониторе, где открыта панель редактирования; размеры те же, что в BarEditMode
     function overRemoveZone(x, y) {
         if (screenName !== Settings.barEditMonitor) return false
         const screenWidth = width + 2 * Settings.barEdge
         const cardWidth = Math.min(screenWidth - 48, 720)
         const top = Settings.barHeight + Settings.barTop
         return Math.abs(x - width / 2) <= cardWidth / 2
-            && y >= top + 4 && y <= top + 12 + Settings.barRemoveHeight
+            && y >= top + 4 && y <= top + 12 + Settings.barCardHeight
     }
 
     function dragMoved(tx, ty) {
@@ -447,7 +453,7 @@ Item {
         dragY = onBar ? 0 : ty
         const c = dragX + w / 2
 
-        // Курсор над зоной «Убрать»: раскладку не трогаем, при отпускании элемент уберётся из бара.
+        // Курсор над складом: раскладку не трогаем, при отпускании элемент уберётся из бара.
         // Просто потянуть вниз мимо зоны ничего не удаляет
         dragOut = overRemoveZone(pointerX0 + tx, pointerY)
         dragAway = !onBar && !dragOut

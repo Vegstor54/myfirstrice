@@ -63,6 +63,8 @@ Item {
         z: 20
         enabled: slot.host.editing
         cursorShape: slot.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        // Клик без перетаскивания открывает настройки (перетаскивание забирает жест раньше)
+        onClicked: slot.host.openSettings(slot.key)
     }
 
     // Правый клик разъединяет группу значков
