@@ -48,9 +48,10 @@ for i = 1, 10 do
     hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }))
 end
 
--- Example special workspace (scratchpad)
---hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
---hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+-- Magic workspace (scratchpad): скрытый стол, который выезжает поверх текущего.
+-- SUPER+S занят панелью и скриншотами, поэтому клавиша ` (ё)
+hl.bind(mainMod .. " + grave",         hl.dsp.workspace.toggle_special("magic"))                -- показать или спрятать
+hl.bind(mainMod .. " + SHIFT + grave", hl.dsp.window.move({ workspace = "special:magic" }))     -- убрать окно туда
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
