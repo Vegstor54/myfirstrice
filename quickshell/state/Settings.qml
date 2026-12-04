@@ -80,9 +80,11 @@ Singleton {
     signal barAddMoved(string key, real x, real y)
     signal barAddDropped(string key, real x, real y)
     property string barAddHint: ""
-    // Монитор с панелью редактирования и высота зоны «Убрать» в её верхней части
+    // Монитор с панелью редактирования и её высота
     property string barEditMonitor: ""
-    readonly property int barRemoveHeight: 64
+    property int barCardHeight: 0
+    // Клик по модулю на баре в режиме редактирования
+    signal barModuleClicked(string id)
 
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }

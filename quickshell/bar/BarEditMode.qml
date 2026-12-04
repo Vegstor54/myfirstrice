@@ -10,8 +10,8 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо перетащить в зону «Убрать». Под баром панель настроек:
-//   «Модули» — включить или выключить модуль, шестерёнка открывает настройки модуля;
+// элемент, его надо перетащить на склад в панели. Под баром панель настроек:
+//   «Модули» — склад убранных модулей; настройки открываются кликом по модулю на баре;
 //   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
 // Выход: Esc или «Готово».
@@ -48,16 +48,51 @@ Scope {
         return m ? m.label : ""
     }
 
-    function setVisible(id, on) {
-        if (id === "logo") Settings.showLogo = on
-        else Settings.setModule(id, on)
-    }
-
     function exit() { Settings.barEditing = false }
 
     // Модуль, который тащат из панели, и положение курсора на экране
     property string addKey: ""
     property point addPos: Qt.point(0, 0)
+    property string addLabel: ""
+    // Неверное место: ярлык летит обратно на склад
+    property point addOrigin: Qt.point(0, 0)
+    property bool returning: false
+
+    function flyBack() {
+        returning = true
+        addPos = addOrigin
+        returnTimer.restart()
+    }
+    Timer {
+        id: returnTimer
+        interval: 200
+        onTriggered: {
+            root.addKey = ""
+            root.returning = false
+        }
+    }
+
+    // Склад: модули, которых нет на баре
+    readonly property var stock: catalog.filter(m => m.id === "logo" ? !Settings.showLogo : !Settings.moduleOn(m.id))
+
+    // Клик по модулю на баре открывает его настройки, если они есть
+    function openSettings(id) {
+        const m = catalog.find(x => x.id === id)
+        if (!m || !m.settings) return
+        page = "modules"
+        modulePage = id
+    }
+
+    Connections {
+        target: Settings
+        function onBarModuleClicked(id) { root.openSettings(id) }
+        // Потащили модуль с бара: показываем склад, чтобы было видно, куда он уйдёт
+        function onBarDragHintChanged() {
+            if (Settings.barDragHint === "") return
+            root.page = "modules"
+            root.modulePage = ""
+        }
+    }
 
     // ---- Отмена ----
     // Всё, что можно поменять в этом режиме: расположение, модули, вид, цвет и настройки модулей
@@ -220,26 +255,38 @@ Scope {
 
                     MouseArea { anchors.fill: parent }
 
-                    // Зона «Убрать»: поверх шапки, пока что-то перетаскивают в баре
+                    // Вся панель принимает модули с бара: что бросили сюда, уходит на склад
+                    Binding {
+                        target: Settings
+                        property: "barCardHeight"
+                        value: card.height
+                        when: win.isFocused
+                    }
                     Rectangle {
-                        anchors { top: parent.top; left: parent.left; right: parent.right }
-                        height: Settings.barRemoveHeight
+                        anchors.fill: parent
                         z: 5
                         visible: Settings.barDragHint !== ""
                         radius: card.radius
-                        // Подсказка этой строкой означает, что курсор уже над зоной (см. BarItems.dragHint)
-                        readonly property bool over: Settings.barDragHint.indexOf("убрать из бара") >= 0
-                        color: over ? Colors.error : Colors.surfaceContainerHighest
-                        border.width: 2
-                        border.color: Colors.error
+                        readonly property bool over: Settings.barDragHint.indexOf("на склад") >= 0
+                        color: Qt.alpha(Colors.primary, over ? 0.25 : 0)
+                        border.width: over ? 3 : 1
+                        border.color: Colors.primary
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: parent.over ? "Отпустите, чтобы убрать" : "Убрать: перетащите сюда"
-                            color: parent.over ? Colors.surface : Colors.text
-                            font.family: Settings.uiFontFamily
-                            font.pixelSize: 14
-                            font.bold: true
+                        Rectangle {
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 16 }
+                            width: stockText.implicitWidth + 32
+                            height: 36
+                            radius: Settings.r(18)
+                            color: Colors.primary
+
+                            Text {
+                                id: stockText
+                                anchors.centerIn: parent
+                                text: parent.parent.over ? "Отпустите, чтобы положить на склад" : "Перетащите сюда, чтобы убрать"
+                                color: Colors.textOnPrimary
+                                font.family: Settings.uiFontFamily
+                                font.pixelSize: 13
+                            }
                         }
                     }
 
@@ -318,7 +365,7 @@ Scope {
                             Layout.fillWidth: true
                             visible: root.modulePage === "" || Settings.barDragHint !== ""
                             text: Settings.barDragHint !== "" ? Settings.barDragHint
-                                : "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, перетащите его в зону «Убрать», которая появится под баром. Выключенный модуль можно перетащить из списка прямо на нужное место в баре. Правый клик по группе значков разъединяет её. Esc закрывает режим."
+                                : "Перетаскивайте модули по бару и со склада на бар. Чтобы убрать, перетащите модуль на эту панель. Клик по модулю открывает настройки, правый клик по группе разъединяет её. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
                             opacity: 0.65
@@ -347,6 +394,8 @@ Scope {
                 visible: root.addKey !== "" && win.isFocused
                 x: root.addPos.x - width / 2
                 y: root.addPos.y + 12
+                Behavior on x { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 width: ghostText.implicitWidth + 24
                 height: 32
                 radius: Settings.r(16)
@@ -355,7 +404,7 @@ Scope {
                 Text {
                     id: ghostText
                     anchors.centerIn: parent
-                    text: root.labelOf(root.addKey)
+                    text: root.addLabel
                           + (Settings.barAddHint !== "" ? " · " + Settings.barAddHint : "")
                     color: Colors.textOnPrimary
                     font.family: Settings.uiFontFamily
@@ -363,7 +412,7 @@ Scope {
                 }
             }
 
-            // Модули: плитка включает и выключает модуль, шестерёнка открывает его настройки
+            // Модули: склад убранных модулей
             Component {
                 id: modulesPage
 
@@ -378,34 +427,47 @@ Scope {
                         width: parent.width
                         spacing: 14
 
+                        // Склад: только то, чего нет на баре. Модуль берут отсюда перетаскиванием
+                        Text {
+                            text: root.stock.length > 0 ? "Склад" : "Склад пуст: все модули на баре"
+                            color: Colors.text
+                            font.family: Settings.uiFontFamily
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+
                         Flow {
                             Layout.fillWidth: true
                             spacing: 8
 
                             Repeater {
-                                model: root.catalog
+                                model: root.stock
 
                                 Rectangle {
                                     id: mc
                                     required property var modelData
-                                    readonly property bool on: modelData.id === "logo"
-                                        ? Settings.showLogo : Settings.moduleOn(modelData.id)
 
                                     width: 154
                                     height: 44
                                     radius: Settings.r(14)
-                                    color: on ? Colors.primary
-                                         : mcMouse.containsMouse ? Settings.fillHover
-                                         : Settings.fill
-                                    border.width: 0
+                                    color: mcMouse.containsMouse ? Settings.fillHover : Settings.fill
+                                    // Пока модуль в руке, на складе остаётся бледное место
+                                    opacity: root.addKey === modelData.id ? 0.3 : 1
 
-                                    // Клик включает и выключает. Выключенный модуль можно ещё и перетащить в бар
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: mc.modelData.label
+                                        color: Colors.text
+                                        font.family: Settings.uiFontFamily
+                                        font.pixelSize: 13
+                                    }
+
                                     MouseArea {
                                         id: mcMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        preventStealing: !mc.on
+                                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                        preventStealing: true
 
                                         property point start
                                         property bool moved: false
@@ -415,65 +477,33 @@ Scope {
                                             moved = false
                                         }
                                         onPositionChanged: mouse => {
-                                            if (!pressed || mc.on) return
+                                            if (!pressed) return
                                             if (!moved && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 8) return
+                                            if (!moved) {
+                                                returnTimer.stop()
+                                                root.returning = false
+                                                root.addOrigin = mc.mapToItem(null, mc.width / 2, mc.height / 2 - 28)
+                                            }
                                             moved = true
                                             const p = mapToItem(null, mouse.x, mouse.y)
                                             root.addKey = mc.modelData.id
+                                            root.addLabel = mc.modelData.label
                                             root.addPos = p
                                             Settings.barAddMoved(mc.modelData.id, p.x, p.y)
                                         }
                                         onReleased: mouse => {
                                             if (!moved) return
                                             const p = mapToItem(null, mouse.x, mouse.y)
-                                            root.addKey = ""
-                                            Settings.barAddDropped(mc.modelData.id, p.x, p.y)
+                                            const id = mc.modelData.id
+                                            // Подсказка есть, только когда курсор над баром
+                                            if (Settings.barAddHint === "") root.flyBack()
+                                            else root.addKey = ""
+                                            // Последним: добавленный модуль пропадает со склада вместе с этой плиткой
+                                            Settings.barAddDropped(id, p.x, p.y)
                                         }
                                         onCanceled: {
                                             root.addKey = ""
                                             Settings.barAddMoved(mc.modelData.id, -1, -1)
-                                        }
-                                        onClicked: if (!moved) root.setVisible(mc.modelData.id, !mc.on)
-                                    }
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 14
-                                        anchors.right: gear.visible ? gear.left : parent.right
-                                        anchors.rightMargin: 6
-                                        elide: Text.ElideRight
-                                        text: mc.modelData.label
-                                        color: mc.on ? Colors.textOnPrimary : Colors.text
-                                        opacity: mc.on ? 1 : 0.7
-                                        font.family: Settings.uiFontFamily
-                                        font.pixelSize: 13
-                                        font.bold: mc.on
-                                    }
-
-                                    Rectangle {
-                                        id: gear
-                                        visible: mc.modelData.settings
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 7
-                                        width: 30
-                                        height: 30
-                                        radius: 15
-                                        color: gearMouse.containsMouse ? Qt.alpha(mc.on ? Colors.textOnPrimary : Colors.text, 0.2) : "transparent"
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "⚙"
-                                            color: mc.on ? Colors.textOnPrimary : Colors.text
-                                            font.pixelSize: 16
-                                        }
-                                        MouseArea {
-                                            id: gearMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.modulePage = mc.modelData.id
                                         }
                                     }
                                 }
@@ -554,7 +584,7 @@ Scope {
                 }
             }
 
-            // Страницы настроек модулей (те же, что раньше открывала шестерёнка в «Модули бара»)
+            // Страницы настроек модулей (открываются кликом по модулю на баре)
             Component {
                 id: workspacesPage
 
