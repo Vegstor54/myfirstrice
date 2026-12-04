@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// Карточка меню под баром, которая «вырастает» из элемента бара: из его «таблетки» плавно
+// Карточка меню у бара (с той стороны, где середина экрана), которая «вырастает» из элемента бара: из его «таблетки» плавно
 // меняются положение, размер, скругление и цвет. Закрывается обратным превращением.
 // Содержимое сразу разложено в конечном размере (не пересчитывается на каждом кадре) и проявляется во второй половине.
 Rectangle {
@@ -9,12 +9,12 @@ Rectangle {
 
     // Открыто ли меню
     property bool shown: false
-    // Левый край и ширина элемента бара, из которого растёт карточка; ширина 0 — элемент неизвестен
-    // (меню открыли командой), тогда карточка растёт из маленькой «таблетки» над своим местом
-    property real sourceX: 0
-    property real sourceWidth: 0
-    // Центр, под которым стоит открытая карточка, и её конечный размер
-    property real anchorX: 100000
+    // Начало и длина элемента бара вдоль бара, из которого растёт карточка; длина 0 — элемент неизвестен
+    // (меню открыли командой), тогда карточка растёт из маленькой «таблетки» напротив своего места
+    property real sourceStart: 0
+    property real sourceLength: 0
+    // Центр вдоль бара, напротив которого стоит открытая карточка, и её конечный размер
+    property real anchorAt: 100000
     property real openWidth: 400
     property real openHeight: 400
 
@@ -28,21 +28,33 @@ Rectangle {
     function mix(a, b, t) { return a + (b - a) * t }
     function clamp01(v) { return Math.max(0, Math.min(1, v)) }
 
-    // Конечное положение: под anchorX, но не выходя за края экрана
-    readonly property real openX: Math.max(Settings.barSideMargin,
-        Math.min(parent.width - openWidth - Settings.barSideMargin, anchorX - openWidth / 2))
-    readonly property real openY: Settings.barTop + Settings.barHeight + 8
+    readonly property bool vertical: Settings.vertical
+    readonly property rect bar: Settings.barGeometry(parent.width, parent.height)
+
+    // Конечное положение: напротив anchorAt, но не выходя за края экрана
+    function along(size, room) {
+        return Math.max(Settings.barSideMargin, Math.min(room - size - Settings.barSideMargin, anchorAt - size / 2))
+    }
+    readonly property real openX: Settings.atLeft ? bar.x + bar.width + 8
+        : Settings.atRight ? bar.x - 8 - openWidth
+        : along(openWidth, parent.width)
+    readonly property real openY: vertical ? along(openHeight, parent.height)
+        : Settings.atBottom ? bar.y - 8 - openHeight : bar.y + bar.height + 8
     // Начальная «таблетка» внутри бара
-    readonly property real pillHeight: Settings.barHeight - 8
-    readonly property real pillWidth: sourceWidth > 0 ? sourceWidth : 96
-    readonly property real pillX: sourceWidth > 0 ? sourceX : openX + (openWidth - pillWidth) / 2
-    readonly property real pillY: Settings.barTop + 4
+    readonly property real pillThickness: Settings.barThickness - 8
+    readonly property real pillLength: sourceLength > 0 ? sourceLength : 96
+    readonly property real pillStart: sourceLength > 0 ? sourceStart
+        : vertical ? openY + (openHeight - pillLength) / 2 : openX + (openWidth - pillLength) / 2
+    readonly property real pillWidth: vertical ? pillThickness : pillLength
+    readonly property real pillHeight: vertical ? pillLength : pillThickness
+    readonly property real pillX: vertical ? bar.x + 4 : pillStart
+    readonly property real pillY: vertical ? pillStart : bar.y + 4
 
     x: mix(pillX, openX, progress)
     y: mix(pillY, openY, progress)
     width: mix(pillWidth, openWidth, progress)
     height: mix(pillHeight, openHeight, progress)
-    radius: Math.max(0, mix(Settings.barRounded ? pillHeight / 2 : 0, Settings.r(24), clamp01(progress)))
+    radius: Math.max(0, mix(Settings.barRounded ? pillThickness / 2 : 0, Settings.r(24), clamp01(progress)))
 
     readonly property color pillColor: Colors[Settings.barColor] ?? Colors.primaryContainer
     readonly property real colorMix: clamp01(progress)
@@ -83,7 +95,9 @@ Rectangle {
 
     Item {
         id: holder
-        anchors.horizontalCenter: parent.horizontalCenter
+        // Содержимое держится за ту сторону карточки, что у бара: карточка растёт от неё
+        x: Settings.atLeft ? 0 : Settings.atRight ? card.width - width : (card.width - width) / 2
+        y: Settings.atBottom ? card.height - height : card.vertical ? (card.height - height) / 2 : 0
         width: card.openWidth
         height: card.openHeight
         opacity: card.clamp01((card.progress - 0.45) / 0.5)

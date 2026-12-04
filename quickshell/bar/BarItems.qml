@@ -17,11 +17,20 @@ Item {
     property var clockMenu: null
     property var statMenu: null
     property string screenName: ""
+    property int screenWidth: 0
+    property int screenHeight: 0
+
+    // Бар сбоку: элементы идут сверху вниз. Вся раскладка считается «вдоль бара»
+    readonly property bool vertical: Settings.vertical
+    readonly property real barLength: vertical ? height : width
 
     readonly property int gap: 6
     // Двигать элементы можно только в режиме редактирования (BarEditMode.qml)
     readonly property bool editing: Settings.barEditing
     readonly property var zones: ["left", "center", "right"]
+    // Зоны, в которые сейчас можно ставить элементы
+    readonly property bool twoZones: Settings.barZones === 2
+    readonly property var activeZones: twoZones ? ["left", "right"] : zones
     // Зона по умолчанию для каждого элемента: сюда попадают новые и потерянные
     readonly property var defaultZone: ({
         logo: "left", workspaces: "left", clock: "center", media: "center", cava: "center",
@@ -59,11 +68,16 @@ Item {
         return out
     }
 
-    readonly property var stored: normalize({
-        left: parseList(Settings.barLeft),
-        center: parseList(Settings.barCenter),
-        right: parseList(Settings.barRight)
-    })
+    // При двух зонах элементы из центра показываются в конце первой зоны. Сами настройки при этом
+    // не переписываются, пока раскладку не меняют, так что возврат к трём зонам вернёт центр на место
+    readonly property var stored: {
+        const l = normalize({
+            left: parseList(Settings.barLeft),
+            center: parseList(Settings.barCenter),
+            right: parseList(Settings.barRight)
+        })
+        return twoZones ? { left: l.left.concat(l.center), center: [], right: l.right } : l
+    }
 
     // Во время перетаскивания показываем предварительную раскладку, сохраняем при отпускании
     property var preview: null
@@ -111,32 +125,48 @@ Item {
 
     // ---- Позиции ----
     function isVisible(k) { return slots[k].visible }
-    function naturalWidthOf(k) { return slots[k].width }
+    function naturalLengthOf(k) { return vertical ? slots[k].height : slots[k].width }
 
     // Все три зоны раньше раскладывались независимо. Если их суммарная ширина
     // становилась больше ширины бара, зоны начинали пересекаться (особенно это
     // было заметно в режиме островов). Уменьшаем все элементы одинаково, чтобы
     // даже перегруженная раскладка оставалась неперекрывающейся.
+    // Поля острова вокруг зоны: до первого элемента и после последнего (без учёта сжатия).
+    // Центр по умолчанию — часы, у них уже есть свои поля, поэтому отступ там меньше
+    function padStart(zone, items) { return zone === "center" ? 4 : edgeOf(items[0]) }
+    function padEnd(zone, items) { return zone === "center" ? 4 : edgeOf(items[items.length - 1]) }
+    // Сколько кроме обычного gap нужно между соседними зонами: у островов — поля обоих островов,
+    // иначе они наезжают друг на друга
+    function islandRoom(zoneA, a, zoneB, b) { return islands ? padEnd(zoneA, a) + padStart(zoneB, b) : 0 }
+
     readonly property real layoutScale: {
+        // required сжимается вместе с элементами, gaps остаются как есть
         let required = 0
+        let gaps = 0
+        const occupied = []
         for (const z of zones) {
             const visible = layout[z].filter(isVisible)
-            for (const k of visible) required += naturalWidthOf(k)
-            if (visible.length > 1) required += gap * (visible.length - 1)
+            if (visible.length === 0) continue
+            occupied.push({ zone: z, items: visible })
+            for (const k of visible) required += naturalLengthOf(k)
+            gaps += gap * (visible.length - 1)
         }
-        // Оставляем небольшой зазор и между соседними зонами. Эти зазоры
-        // используются ниже при ограничении центральной зоны.
-        const occupied = zones.filter(z => layout[z].some(isVisible))
-        if (occupied.length > 1) required += gap * (occupied.length - 1)
+        // Зазоры между соседними зонами: они же используются ниже при ограничении центральной зоны
+        for (let i = 1; i < occupied.length; i++) {
+            const a = occupied[i - 1], b = occupied[i]
+            gaps += gap
+            required += islandRoom(a.zone, a.items, b.zone, b.items)
+        }
+        // Отступы от концов бара
         if (layout.left.some(isVisible)) required += edgeOf(layout.left.find(isVisible))
         if (layout.right.some(isVisible)) {
             const right = layout.right.filter(isVisible)
             required += edgeOf(right[right.length - 1])
         }
-        return required > 0 && width > 0 ? Math.min(1, width / required) : 1
+        return required > 0 && barLength > gaps ? Math.min(1, (barLength - gaps) / required) : 1
     }
 
-    function widthOf(k) { return naturalWidthOf(k) * layoutScale }
+    function lengthOf(k) { return naturalLengthOf(k) * layoutScale }
     // Крайним круглым элементам нужен небольшой отступ, квадратикам столов побольше
     function edgeOf(k) { return k === "logo" || k === "power" || indOrder.indexOf(k) >= 0 ? 4 : 10 }
 
@@ -149,14 +179,10 @@ Item {
     function zoneSpan(zone) {
         const items = layout[zone].filter(isVisible)
         if (items.length === 0) return null
-        const first = items[0]
         const last = items[items.length - 1]
-        // Центр по умолчанию — часы, у них уже есть свои поля, поэтому отступ острова меньше
-        const padL = (zone === "center" ? 4 : edgeOf(first)) * layoutScale
-        const padR = (zone === "center" ? 4 : edgeOf(last)) * layoutScale
-        const x0 = layoutX(first) - padL
-        const x1 = layoutX(last) + widthOf(last) + padR
-        return { x: x0, w: x1 - x0 }
+        const x0 = layoutPos(items[0]) - padStart(zone, items) * layoutScale
+        const x1 = layoutPos(last) + lengthOf(last) + padEnd(zone, items) * layoutScale
+        return { pos: x0, len: x1 - x0 }
     }
 
     BarIsland { id: leftIsland;   span: root.islands ? root.zoneSpan("left") : null }
@@ -165,7 +191,7 @@ Item {
     // Нужны shell.qml для маски кликов (между островами клики идут в окна под баром)
     readonly property var islandItems: [leftIsland, centerIsland, rightIsland]
 
-    function layoutX(key) {
+    function layoutPos(key) {
         const L = layout
         const left = L.left.filter(isVisible)
         const center = L.center.filter(isVisible)
@@ -174,15 +200,15 @@ Item {
         let i = left.indexOf(key)
         if (i >= 0) {
             let x = edgeOf(left[0]) * layoutScale
-            for (let j = 0; j < i; j++) x += widthOf(left[j]) + gap
+            for (let j = 0; j < i; j++) x += lengthOf(left[j]) + gap
             return x
         }
 
         i = right.indexOf(key)
         if (i >= 0) {
-            let x = width - edgeOf(right[right.length - 1]) * layoutScale
+            let x = barLength - edgeOf(right[right.length - 1]) * layoutScale
             for (let j = right.length - 1; j >= i; j--) {
-                x -= widthOf(right[j])
+                x -= lengthOf(right[j])
                 if (j > i) x -= gap
             }
             return x
@@ -191,55 +217,77 @@ Item {
         i = center.indexOf(key)
         if (i < 0) return 0
         let total = gap * (center.length - 1)
-        for (const k of center) total += widthOf(k)
+        for (const k of center) total += lengthOf(k)
         // Центрируем среднюю зону, но не даём ей пересечь левую или правую,
         // если одна из боковых зон заметно шире другой.
         const leftEnd = left.length > 0
-            ? edgeOf(left[0]) * layoutScale + left.reduce((n, k) => n + widthOf(k), 0)
+            ? edgeOf(left[0]) * layoutScale + left.reduce((n, k) => n + lengthOf(k), 0)
                 + gap * Math.max(0, left.length - 1) + gap
+                + islandRoom("left", left, "center", center) * layoutScale
             : 0
         const rightStart = right.length > 0
-            ? width - edgeOf(right[right.length - 1]) * layoutScale
-                - right.reduce((n, k) => n + widthOf(k), 0)
+            ? barLength - edgeOf(right[right.length - 1]) * layoutScale
+                - right.reduce((n, k) => n + lengthOf(k), 0)
                 - gap * Math.max(0, right.length - 1) - gap
-            : width
-        let x = Math.max(leftEnd, Math.min((width - total) / 2, rightStart - total))
-        for (let j = 0; j < i; j++) x += widthOf(center[j]) + gap
+                - islandRoom("center", center, "right", right) * layoutScale
+            : barLength
+        let x = Math.max(leftEnd, Math.min((barLength - total) / 2, rightStart - total))
+        for (let j = 0; j < i; j++) x += lengthOf(center[j]) + gap
         return x
     }
 
     // ---- Подсказки при перетаскивании ----
-    // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
+    // Зона, в которую попадёт перетаскиваемый элемент: те же доли бара, что и в dragMoved
     readonly property string dragZone: {
         if (addX >= 0) return zoneAt(addX)
         if (dragKey === "" || dragOut || dragAway) return ""
-        const c = dragX + widthOf(dragKey) / 2
-        return c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
+        const c = dragPos + lengthOf(dragKey) / 2
+        return zoneAt(c)
     }
-    function zoneAt(x) { return x < width / 3 ? "left" : x > width * 2 / 3 ? "right" : "center" }
+    function zoneAt(x) {
+        return activeZones[Math.max(0, Math.min(activeZones.length - 1,
+                                                Math.floor(x / barLength * activeZones.length)))]
+    }
+    function zoneHint(z) {
+        return z === "left" ? (vertical ? "Встанет сверху" : "Встанет слева")
+             : z === "right" ? (vertical ? "Встанет снизу" : "Встанет справа")
+             : z === "center" ? "Встанет по центру" : ""
+    }
 
     // ---- Добавление модуля перетаскиванием из панели ----
     // Курсор над баром с модулем из панели (в координатах бара); -1 — не над баром
     property real addX: -1
 
-    function overBar(y) { return y >= 0 && y <= Settings.barTop + Settings.barHeight + 4 }
+    // Расстояние точки экрана от того края, у которого стоит бар
+    function fromEdge(x, y) {
+        return Settings.atLeft ? x : Settings.atRight ? screenWidth - x
+             : Settings.atBottom ? screenHeight - y : y
+    }
+    function overBar(x, y) {
+        const d = fromEdge(x, y)
+        return d >= 0 && d <= Settings.barGap + Settings.barThickness + 4
+    }
+    // Точка экрана в координатах вдоль бара, не дальше его концов
+    function alongBar(x, y) {
+        return Math.max(0, Math.min(barLength, (vertical ? y : x) - Settings.barEdge))
+    }
 
     // Номер места в зоне: после последнего видимого соседа, чей центр левее x
     function insertIndex(list, x) {
         let at = 0
         for (let j = 0; j < list.length; j++)
-            if (isVisible(list[j]) && layoutX(list[j]) + widthOf(list[j]) / 2 < x) at = j + 1
+            if (isVisible(list[j]) && layoutPos(list[j]) + lengthOf(list[j]) / 2 < x) at = j + 1
         return at
     }
 
     // Где нарисовать черту вставки
-    function insertX(x) {
+    function insertPos(x) {
         const list = layout[zoneAt(x)].filter(isVisible)
         if (list.length === 0)
-            return zoneAt(x) === "left" ? 4 : zoneAt(x) === "right" ? width - 6 : width / 2
+            return zoneAt(x) === "left" ? 4 : zoneAt(x) === "right" ? barLength - 6 : barLength / 2
         const at = insertIndex(list, x)
-        return at < list.length ? layoutX(list[at]) - gap / 2 - 1
-                                : layoutX(list[at - 1]) + widthOf(list[at - 1]) + gap / 2 - 1
+        return at < list.length ? layoutPos(list[at]) - gap / 2 - 1
+                                : layoutPos(list[at - 1]) + lengthOf(list[at - 1]) + gap / 2 - 1
     }
 
     function addModule(key, x) {
@@ -279,28 +327,28 @@ Item {
         target: Settings
         function onBarAddMoved(key, x, y) {
             if (root.screenName !== Settings.barEditMonitor) return
-            root.addX = root.overBar(y) ? Math.max(0, Math.min(root.width, x - Settings.barEdge)) : -1
-            const z = root.addX >= 0 ? root.zoneAt(root.addX) : ""
-            Settings.barAddHint = z === "left" ? "Встанет слева" : z === "right" ? "Встанет справа"
-                                : z === "center" ? "Встанет по центру" : ""
+            root.addX = root.overBar(x, y) ? root.alongBar(x, y) : -1
+            Settings.barAddHint = root.addX >= 0 ? root.zoneHint(root.zoneAt(root.addX)) : ""
         }
         function onBarAddDropped(key, x, y) {
             if (root.screenName !== Settings.barEditMonitor) return
             root.addX = -1
             Settings.barAddHint = ""
-            if (root.overBar(y))
-                root.addModule(key, Math.max(0, Math.min(root.width, x - Settings.barEdge)))
+            if (root.overBar(x, y))
+                root.addModule(key, root.alongBar(x, y))
         }
     }
 
     // Черта там, куда встанет модуль из панели
     Rectangle {
+        readonly property real at: root.addX >= 0
+            ? Math.max(0, Math.min(root.barLength - 3, root.insertPos(root.addX))) : 0
         visible: root.addX >= 0
-        x: visible ? Math.max(0, Math.min(root.width - width, root.insertX(root.addX))) : 0
-        y: 1
+        x: root.vertical ? 1 : at
+        y: root.vertical ? at : 1
         z: 12
-        width: 3
-        height: root.height - 2
+        width: root.vertical ? root.width - 2 : 3
+        height: root.vertical ? 3 : root.height - 2
         color: Colors.text
     }
 
@@ -314,7 +362,7 @@ Item {
         if (dragAway) return "Сюда нельзя: элемент вернётся на место"
         if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
         if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"
-        return dragZone === "left" ? "Встанет слева" : dragZone === "right" ? "Встанет справа" : "Встанет по центру"
+        return zoneHint(dragZone)
     }
 
     // У каждого монитора свой бар: подсказку пишет только тот, где тащат
@@ -325,9 +373,9 @@ Item {
         when: root.dragKey !== ""
     }
 
-    // Три зоны: видны во время перетаскивания, выбранная подсвечена
+    // Зоны: видны во время перетаскивания, выбранная подсвечена
     Repeater {
-        model: root.zones
+        model: root.activeZones
 
         Rectangle {
             required property string modelData
@@ -335,12 +383,13 @@ Item {
             readonly property bool current: root.dragZone === modelData
 
             visible: root.dragKey !== "" || root.addX >= 0
-            x: index * root.width / 3 + 2
-            y: 2
+            readonly property real share: root.barLength / root.activeZones.length
+            x: root.vertical ? 2 : index * share + 2
+            y: root.vertical ? index * share + 2 : 2
             z: -0.5
-            width: root.width / 3 - 4
-            height: root.height - 4
-            radius: Settings.barRounded ? height / 2 : 0
+            width: root.vertical ? root.width - 4 : share - 4
+            height: root.vertical ? share - 4 : root.height - 4
+            radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
             color: Qt.alpha(Colors.primary, current ? 0.28 : 0.06)
             border.width: 1
             border.color: Qt.alpha(Colors.text, current ? 0.7 : 0.25)
@@ -350,28 +399,33 @@ Item {
     // Место вставки: рамка там, куда элемент встанет после отпускания
     Rectangle {
         visible: root.dragKey !== "" && root.dragZone !== "" && root.mergeCand === ""
-        x: visible ? root.layoutX(root.dragKey) : 0
-        y: 1
+        readonly property real at: visible ? root.layoutPos(root.dragKey) : 0
+        readonly property real len: visible ? root.lengthOf(root.dragKey) : 0
+        x: root.vertical ? 1 : at
+        y: root.vertical ? at : 1
         z: 9
-        width: visible ? root.widthOf(root.dragKey) : 0
-        height: root.height - 2
-        radius: Settings.barRounded ? height / 2 : 0
+        width: root.vertical ? root.width - 2 : len
+        height: root.vertical ? len : root.height - 2
+        radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
         color: "transparent"
         border.width: 2
         border.color: Colors.text
         Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
     // Цель объединения: тонкая рамка, пока идёт пауза, затем яркая
     Rectangle {
         readonly property bool ready: root.mergeTarget !== ""
         visible: root.mergeCand !== ""
-        x: visible ? root.layoutX(root.mergeCand) - 2 : 0
-        y: 1
+        readonly property real at: visible ? root.layoutPos(root.mergeCand) - 2 : 0
+        readonly property real len: visible ? root.lengthOf(root.mergeCand) + 4 : 0
+        x: root.vertical ? 1 : at
+        y: root.vertical ? at : 1
         z: 11
-        width: visible ? root.widthOf(root.mergeCand) + 4 : 0
-        height: root.height - 2
-        radius: Settings.barRounded ? height / 2 : 0
+        width: root.vertical ? root.width - 2 : len
+        height: root.vertical ? len : root.height - 2
+        radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
         color: Qt.alpha(Colors.primary, ready ? 0.3 : 0)
         border.width: ready ? 2 : 1
         border.color: ready ? Colors.text : Qt.alpha(Colors.text, 0.5)
@@ -379,10 +433,10 @@ Item {
 
     // ---- Перетаскивание ----
     property string dragKey: ""
-    property real dragX: 0
-    // Где в баре стояла мышь при нажатии и на каком расстоянии от левого края элемента
+    property real dragPos: 0
+    // Всё «вдоль бара»: где стояла мышь при нажатии и на каком расстоянии от начала элемента
     // (grab < 0 — держать за середину)
-    property real pointerX0: 0
+    property real pointerPos0: 0
     property real grab: 0
     // Над каким значком завис перетаскиваемый (mergeCand) и готов ли он к слиянию (mergeTarget)
     property string mergeCand: ""
@@ -391,22 +445,23 @@ Item {
     property bool dragOut: false
     // Элемент не над баром и не над складом: при отпускании вернётся, где был
     property bool dragAway: false
-    // Смещение перетаскиваемого элемента от бара по вертикали
-    property real dragY: 0
+    // Смещение перетаскиваемого элемента поперёк бара
+    property real dragCross: 0
 
-    // Высота курсора в окне бара в момент нажатия
-    property real pressY0: 0
+    // Положение курсора поперёк бара в момент нажатия
+    property real pressCross0: 0
 
     function beginDrag(slot, pressX, pressY) {
-        pressY0 = pressY
-        pointerX0 = layoutX(slot.key) + pressX
-        grab = pressX
-        dragX = layoutX(slot.key)
+        const along = vertical ? pressY : pressX
+        pressCross0 = vertical ? pressX : pressY
+        pointerPos0 = layoutPos(slot.key) + along
+        grab = along
+        dragPos = layoutPos(slot.key)
         mergeCand = ""
         mergeTarget = ""
         dragOut = false
         dragAway = false
-        dragY = 0
+        dragCross = 0
         dragKey = slot.key
         preview = layout
     }
@@ -431,31 +486,36 @@ Item {
         Settings.indGroups = serializeGroups(next)
     }
 
-    // Лежит ли точка (x в координатах бара, y от верха экрана) над панелью редактирования (складом).
-    // Панель есть только на мониторе, где открыта панель редактирования; размеры те же, что в BarEditMode
+    // Лежит ли точка экрана над панелью редактирования (складом).
+    // Панель есть только на мониторе, где открыт режим редактирования; её место пишет BarEditMode
     function overRemoveZone(x, y) {
         if (screenName !== Settings.barEditMonitor) return false
-        const screenWidth = width + 2 * Settings.barEdge
-        const cardWidth = Math.min(screenWidth - 48, 720)
-        const top = Settings.barHeight + Settings.barTop
-        return Math.abs(x - width / 2) <= cardWidth / 2
-            && y >= top + 4 && y <= top + 12 + Settings.barCardHeight
+        const r = Settings.barCardRect
+        const slack = 8
+        return x >= r.x - slack && x <= r.x + r.width + slack
+            && y >= r.y - slack && y <= r.y + r.height + slack
     }
 
     function dragMoved(tx, ty) {
         if (dragKey === "") return
 
-        const w = widthOf(dragKey)
-        const pointerY = Settings.barTop + pressY0 + ty
-        const onBar = pointerY <= Settings.barTop + Settings.barHeight + 4
+        const w = lengthOf(dragKey)
+        const along = vertical ? ty : tx
+        const across = vertical ? tx : ty
+        // Курсор в координатах экрана
+        const bar = Settings.barGeometry(screenWidth, screenHeight)
+        const px = bar.x + (vertical ? pressCross0 : pointerPos0) + tx
+        const py = bar.y + (vertical ? pointerPos0 : pressCross0) + ty
+        const onBar = fromEdge(px, py) <= Settings.barGap + Settings.barThickness + 4
         // На баре элемент держится в его строке и границах, вне бара свободно идёт за курсором
-        dragX = onBar ? Math.max(0, Math.min(width - w, pointerX0 + tx - grab)) : pointerX0 + tx - grab
-        dragY = onBar ? 0 : ty
-        const c = dragX + w / 2
+        dragPos = onBar ? Math.max(0, Math.min(barLength - w, pointerPos0 + along - grab))
+                        : pointerPos0 + along - grab
+        dragCross = onBar ? 0 : across
+        const c = dragPos + w / 2
 
         // Курсор над складом: раскладку не трогаем, при отпускании элемент уберётся из бара.
-        // Просто потянуть вниз мимо зоны ничего не удаляет
-        dragOut = overRemoveZone(pointerX0 + tx, pointerY)
+        // Просто увести мимо бара и склада ничего не удаляет
+        dragOut = overRemoveZone(px, py)
         dragAway = !onBar && !dragOut
         // Неверное место: предварительную раскладку возвращаем к сохранённой
         if (dragAway) preview = stored
@@ -473,8 +533,8 @@ Item {
         if (isInd(dragKey)) {
             for (const k of indOrder) {
                 if (k === dragKey || !groupOf(k) || !isVisible(k)) continue
-                const half = Math.max(8, widthOf(k) * 0.35)
-                if (Math.abs(c - (layoutX(k) + widthOf(k) / 2)) < half) cand = k
+                const half = Math.max(8, lengthOf(k) * 0.35)
+                if (Math.abs(c - (layoutPos(k) + lengthOf(k) / 2)) < half) cand = k
             }
         }
         if (cand !== "") {
@@ -491,8 +551,8 @@ Item {
             mergeTimer.stop()
         }
 
-        // Зона по центру перетаскиваемого элемента: треть бара слева, в середине, справа
-        const zone = c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
+        // Зона по центру перетаскиваемого элемента (трети бара, а при двух зонах — половины)
+        const zone = zoneAt(c)
 
         // Группа значков переезжает целиком: остальные её члены встают следом за первым
         const fol = followers(dragKey)
@@ -503,7 +563,7 @@ Item {
         let at = 0
         const others = next[zone]
         for (let j = 0; j < others.length; j++) {
-            if (isVisible(others[j]) && layoutX(others[j]) + widthOf(others[j]) / 2 < c) at = j + 1
+            if (isVisible(others[j]) && layoutPos(others[j]) + lengthOf(others[j]) / 2 < c) at = j + 1
         }
         others.splice(at, 0, dragKey, ...fol)
 
@@ -581,7 +641,6 @@ Item {
         visible: Settings.showLogo
 
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
             width: Settings.barHeight - 8
             height: width
             radius: Settings.barRounded ? width / 2 : 0
@@ -615,7 +674,6 @@ Item {
         visible: Settings.moduleOn("workspaces")
 
         Workspaces {
-            anchors.verticalCenter: parent.verticalCenter
             activeId: root.activeId
         }
     }
@@ -630,10 +688,9 @@ Item {
         // Клик открывает меню часов (ClockMenu.qml)
         Rectangle {
             id: clockButton
-            anchors.verticalCenter: parent.verticalCenter
-            width: clockText.implicitWidth + 20
-            height: Settings.barHeight - 8
-            radius: Settings.barRounded ? height / 2 : 0
+            width: root.vertical ? Settings.barThickness - 6 : clockText.implicitWidth + 20
+            height: root.vertical ? clockText.implicitHeight + 12 : Settings.barHeight - 8
+            radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
             color: clockMouse.containsMouse
                    || (root.clockMenu !== null && root.clockMenu.shown && root.clockMenu.monitor === root.screenName)
                    ? Qt.alpha(Colors.text, 0.18) : "transparent"
@@ -644,7 +701,16 @@ Item {
                 color: Colors.text
                 font.family: Settings.uiFontFamily
                 font.pixelSize: Math.round(Settings.barHeight * 0.5)
-                text: Qt.formatDateTime(clock.date, Settings.clockFormat)
+                horizontalAlignment: Text.AlignHCenter
+                // Сбоку часы идут столбиком: каждая часть формата на своей строке
+                readonly property string full: Qt.formatDateTime(clock.date, Settings.clockFormat)
+                text: root.vertical
+                      ? full.split(/[\s:]+/).map(x => x.replace(/,$/, "")).filter(x => x !== "").join("\n")
+                      : full
+                // Длинная часть своего формата ужимается, чтобы не вылезать за бар
+                width: root.vertical ? parent.width - 2 : implicitWidth
+                fontSizeMode: root.vertical ? Text.HorizontalFit : Text.FixedSize
+                minimumPixelSize: 6
             }
 
             MouseArea {
@@ -653,9 +719,8 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    const left = clockButton.mapToItem(null, 0, 0).x
-                    const right = clockButton.mapToItem(null, clockButton.width, 0).x
-                    root.clockMenu?.toggle(root.screenName, (left + right) / 2, left, right - left)
+                    const span = Settings.barSpan(clockButton)
+                    root.clockMenu?.toggle(root.screenName, span.center, span.start, span.length)
                 }
             }
         }
@@ -670,7 +735,6 @@ Item {
 
         Loader {
             id: mediaLoader
-            anchors.verticalCenter: parent.verticalCenter
             source: "BarMedia.qml"
         }
     }
@@ -684,7 +748,6 @@ Item {
 
         Loader {
             id: cavaLoader
-            anchors.verticalCenter: parent.verticalCenter
             source: "BarCava.qml"
         }
     }
@@ -698,7 +761,6 @@ Item {
 
         Loader {
             id: trayLoader
-            anchors.verticalCenter: parent.verticalCenter
             source: "BarTray.qml"
         }
     }
@@ -713,7 +775,6 @@ Item {
         visible: root.activeMembers("network").length > 0
 
         BarIndicators {
-            anchors.verticalCenter: parent.verticalCenter
             menu: root.menu
             screenName: root.screenName
             modules: root.activeMembers("network")
@@ -727,7 +788,6 @@ Item {
         visible: root.activeMembers("bluetooth").length > 0
 
         BarIndicators {
-            anchors.verticalCenter: parent.verticalCenter
             menu: root.menu
             screenName: root.screenName
             modules: root.activeMembers("bluetooth")
@@ -741,7 +801,6 @@ Item {
         visible: root.activeMembers("sound").length > 0
 
         BarIndicators {
-            anchors.verticalCenter: parent.verticalCenter
             menu: root.menu
             screenName: root.screenName
             modules: root.activeMembers("sound")
@@ -755,7 +814,6 @@ Item {
         visible: root.activeMembers("notifications").length > 0
 
         BarIndicators {
-            anchors.verticalCenter: parent.verticalCenter
             menu: root.menu
             screenName: root.screenName
             modules: root.activeMembers("notifications")
@@ -770,7 +828,6 @@ Item {
         visible: Settings.moduleOn("ram")
 
         BarStat {
-            anchors.verticalCenter: parent.verticalCenter
             kind: "ram"
             menu: root.statMenu
             screenName: root.screenName
@@ -784,7 +841,6 @@ Item {
         visible: Settings.moduleOn("cpu")
 
         BarStat {
-            anchors.verticalCenter: parent.verticalCenter
             kind: "cpu"
             menu: root.statMenu
             screenName: root.screenName
@@ -799,7 +855,6 @@ Item {
         visible: Settings.moduleOn("layout") && KeyboardState.code !== ""
 
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
             width: layoutText.implicitWidth + 16
             height: Settings.barHeight - 8
             radius: Settings.barRounded ? height / 2 : 0
@@ -833,7 +888,6 @@ Item {
         visible: Settings.moduleOn("power")
 
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
             width: Settings.barHeight - 8
             height: width
             radius: Settings.barRounded ? width / 2 : 0

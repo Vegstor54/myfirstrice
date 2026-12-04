@@ -13,24 +13,28 @@ Item {
     property bool hot: false          // подробность красным (перегрев процессора)
 
     readonly property int ringSize: Settings.barHeight - 6
-    width: ringSize + 6 + labels.implicitWidth + 12
-    height: Settings.barHeight
+    readonly property bool vertical: Settings.vertical
+    width: vertical ? Settings.barThickness : ringSize + 6 + labels.implicitWidth + 12
+    height: vertical ? ringSize + labels.implicitHeight + 6 : Settings.barHeight
 
     GaugeRing {
-        x: 6
-        anchors.verticalCenter: parent.verticalCenter
+        x: gauge.vertical ? (gauge.width - width) / 2 : 6
+        y: gauge.vertical ? 2 : (gauge.height - height) / 2
         size: gauge.ringSize
         percent: gauge.percent
     }
 
     Column {
         id: labels
-        x: 6 + gauge.ringSize + 6
-        anchors.verticalCenter: parent.verticalCenter
+        x: gauge.vertical ? 2 : 6 + gauge.ringSize + 6
+        y: gauge.vertical ? gauge.ringSize + 3 : (gauge.height - height) / 2
+        width: gauge.vertical ? gauge.width - 4 : implicitWidth
         spacing: -1
 
         Text {
             text: gauge.label
+            width: gauge.vertical ? parent.width : implicitWidth
+            horizontalAlignment: Text.AlignHCenter
             color: Colors.text
             opacity: 0.7
             font.family: Settings.uiFontFamily
@@ -39,7 +43,10 @@ Item {
         Text {
             visible: gauge.detail !== ""
             // Ширина по самому широкому значению, чтобы бар не дёргался
-            width: Math.max(implicitWidth, detailMetrics.width)
+            width: gauge.vertical ? parent.width : Math.max(implicitWidth, detailMetrics.width)
+            horizontalAlignment: gauge.vertical ? Text.AlignHCenter : Text.AlignLeft
+            fontSizeMode: gauge.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 6
             text: gauge.detail
             color: gauge.hot ? Colors.error : Colors.text
             font.family: Settings.uiFontFamily

@@ -18,14 +18,15 @@ Rectangle {
     readonly property int count: SystemTray.items.values.length
     readonly property int iconSize: Math.round(Settings.barHeight * 0.55)
 
-    height: Settings.barHeight - 8
-    width: row.implicitWidth + 12
-    radius: Settings.barRounded ? height / 2 : 0
+    height: Settings.vertical ? row.implicitHeight + 12 : Settings.barHeight - 8
+    width: Settings.vertical ? Settings.barHeight - 4 : row.implicitWidth + 12
+    radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
     color: Qt.alpha(Colors.text, 0.10)
 
-    Row {
+    Grid {
         id: row
         anchors.centerIn: parent
+        columns: Settings.vertical ? 1 : 100
         spacing: 6
 
         Repeater {
@@ -37,28 +38,27 @@ Rectangle {
 
                 width: pill.iconSize
                 height: pill.iconSize
-                anchors.verticalCenter: parent.verticalCenter
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
 
                 // Экран этого бара и состояние меню: на несколько мониторов бар свой, меню одно (TrayState)
                 readonly property string screenName: area.QsWindow.window?.screen?.name ?? ""
-                // Центр значка по горизонтали в координатах экрана
-                property real anchorX: 0
+                // Центр значка вдоль бара в координатах экрана
+                property real anchorAt: 0
                 // Открытые подменю (самое глубокое последним); пусто — корневое меню приложения
                 property var stack: []
                 readonly property var current:
                     stack.length > 0 ? stack[stack.length - 1] : area.modelData.menu
 
-                // Показывает меню под значком: запоминает центр значка по горизонтали (в координатах экрана)
+                // Показывает меню у значка: запоминает его центр вдоль бара
                 function openMenu() {
                     if (TrayState.openItem === area.modelData && TrayState.screenName === area.screenName) {
                         TrayState.openItem = null
                         return
                     }
                     area.stack = []
-                    area.anchorX = area.mapToItem(null, area.width / 2, 0).x
+                    area.anchorAt = Settings.barSpan(area).center
                     TrayState.screenName = area.screenName
                     TrayState.openItem = area.modelData
                 }
@@ -101,8 +101,11 @@ Rectangle {
                     visible: TrayState.openItem === area.modelData && TrayState.screenName === area.screenName
                     screen: modelData
                     anchors { top: true; bottom: true; left: true; right: true }
-                    // Бар сверху остаётся свободным: 8 — отступ бара от края экрана
-                    margins.top: Settings.barTop + Settings.barHeight
+                    // Бар остаётся свободным, с какой бы стороны он ни стоял
+                    margins.top: Settings.barPosition === "top" ? Settings.barGap + Settings.barThickness : 0
+                    margins.bottom: Settings.atBottom ? Settings.barGap + Settings.barThickness : 0
+                    margins.left: Settings.atLeft ? Settings.barGap + Settings.barThickness : 0
+                    margins.right: Settings.atRight ? Settings.barGap + Settings.barThickness : 0
                     color: "transparent"
                     exclusionMode: ExclusionMode.Ignore
                     WlrLayershell.layer: WlrLayer.Overlay
@@ -119,8 +122,12 @@ Rectangle {
                         visible: popup.origin
                         width: implicitWidth
                         height: implicitHeight
-                        y: 6
-                        x: Math.max(8, Math.min(popup.width - width - 8, area.anchorX - width / 2))
+                        // Вплотную к бару, а вдоль него — напротив значка, не выходя за экран
+                        x: Settings.atLeft ? 6 : Settings.atRight ? popup.width - width - 6
+                           : Math.max(8, Math.min(popup.width - width - 8, area.anchorAt - width / 2))
+                        y: Settings.vertical
+                           ? Math.max(8, Math.min(popup.height - height - 8, area.anchorAt - height / 2))
+                           : Settings.atBottom ? popup.height - height - 6 : 6
                         implicitWidth: Math.max(180, Math.min(340, col.implicitWidth + 12))
                         implicitHeight: col.implicitHeight + 12
                         radius: Settings.r(12)

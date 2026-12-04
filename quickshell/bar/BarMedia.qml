@@ -21,15 +21,18 @@ Rectangle {
 
     readonly property int maxTextWidth: 220
 
-    height: Settings.barHeight - 8
-    width: row.implicitWidth + 20
-    radius: Settings.barRounded ? height / 2 : 0
+    readonly property bool vertical: Settings.vertical
+    height: vertical ? row.implicitWidth + 20 : Settings.barHeight - 8
+    width: vertical ? Settings.barHeight - 4 : row.implicitWidth + 20
+    radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
     color: mouse.containsMouse ? Qt.alpha(Colors.text, 0.18) : Qt.alpha(Colors.text, 0.10)
 
     Row {
         id: row
         anchors.centerIn: parent
         spacing: 6
+        // В боковом баре строка поворачивается: слева читается снизу вверх, справа сверху вниз
+        rotation: !pill.vertical ? 0 : Settings.atLeft ? -90 : 90
 
         // Нота; на паузе тусклая
         Text {

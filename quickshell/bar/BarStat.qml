@@ -27,14 +27,18 @@ Item {
     // Температура показывается рядом с загрузкой CPU, пока датчик найден и она не выключена в настройках
     readonly property bool showTemp: kind === "cpu" && SysStats.hasTemp && Settings.cpuShowTemp
 
-    width: ring ? gaugeView.width : row.implicitWidth + 12
-    height: Settings.barHeight
+    readonly property bool vertical: Settings.vertical
+    // Ширина строк в боковом баре
+    readonly property int cross: Settings.barThickness - 4
+
+    width: vertical ? Settings.barThickness : ring ? gaugeView.width : row.implicitWidth + 12
+    height: !vertical ? Settings.barHeight : ring ? gaugeView.height : row.implicitHeight + 6
 
     // Вид «Кольцо»: дуга-спидометр с числом в центре
     BarGauge {
         id: gaugeView
         visible: stat.ring
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.centerIn: parent
         label: stat.kind === "ram" ? "RAM" : "CPU"
         percent: stat.kind === "ram" ? SysStats.ramPct : SysStats.cpu
         detail: stat.kind === "ram" ? SysStats.ramText : (stat.showTemp ? SysStats.cpuTempText : "")
@@ -56,18 +60,20 @@ Item {
         text: "100°C"
     }
 
-    Row {
+    Grid {
         id: row
         visible: !stat.ring
         anchors.centerIn: parent
-        spacing: 6
+        columns: stat.vertical ? 1 : 100
+        spacing: stat.vertical ? 2 : 6
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
 
         // Значок памяти нарисован (планка с контактами), чтобы не зависеть от шрифта
         Item {
             visible: stat.kind === "ram" && stat.label === "icon"
             width: 16
             height: 10
-            anchors.verticalCenter: parent.verticalCenter
 
             Rectangle {
                 anchors.fill: parent
@@ -89,7 +95,6 @@ Item {
         // Значок процессора: глиф Nerd Font «microchip» (U+F2DB)
         Text {
             visible: stat.kind === "cpu" && stat.label === "icon"
-            anchors.verticalCenter: parent.verticalCenter
             text: ""
             color: Colors.text
             font.family: "Symbols Nerd Font"
@@ -99,7 +104,6 @@ Item {
         // Текстовая подпись вместо значка
         Text {
             visible: stat.label === "text"
-            anchors.verticalCenter: parent.verticalCenter
             text: stat.kind
             color: Colors.text
             opacity: 0.7
@@ -110,13 +114,14 @@ Item {
         // Вид «Полоса»: сегментная полоска загрузки
         SegmentBar {
             visible: stat.segments
-            anchors.verticalCenter: parent.verticalCenter
             percent: stat.percent
         }
 
         Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: metrics.width
+            width: stat.vertical ? stat.cross : metrics.width
+            horizontalAlignment: stat.vertical ? Text.AlignHCenter : Text.AlignLeft
+            fontSizeMode: stat.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 6
             text: stat.valueText
             color: Colors.text
             font.family: Settings.uiFontFamily
@@ -126,8 +131,10 @@ Item {
         // Температура процессора: выше 85 °C красным
         Text {
             visible: stat.showTemp
-            anchors.verticalCenter: parent.verticalCenter
-            width: tempMetrics.width
+            width: stat.vertical ? stat.cross : tempMetrics.width
+            horizontalAlignment: stat.vertical ? Text.AlignHCenter : Text.AlignLeft
+            fontSizeMode: stat.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 6
             text: SysStats.cpuTempText
             color: SysStats.cpuTemp >= 85 ? Colors.error : Colors.text
             opacity: SysStats.cpuTemp >= 85 ? 1 : 0.75
@@ -140,9 +147,8 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            const left = stat.mapToItem(null, 0, 0).x
-            const right = stat.mapToItem(null, stat.width, 0).x
-            stat.menu?.toggle(stat.kind, stat.screenName, (left + right) / 2, left, right - left)
+            const span = Settings.barSpan(stat)
+            stat.menu?.toggle(stat.kind, stat.screenName, span.center, span.start, span.length)
         }
     }
 }

@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Меню, которое выезжает из-под бара сверху вниз: уведомления, интернет, Bluetooth, звук.
+// Меню, которое растёт из бара (вниз или вверх, смотря где он стоит): уведомления, интернет, Bluetooth, звук.
 // Открывается кнопками из BarIndicators через toggle(вкладка, монитор).
 // Закрывается кликом вне меню (в том числе по «таблетке» в баре) или Esc.
 Scope {
@@ -16,11 +16,11 @@ Scope {
     property string tab: "notifications"
     // Имя монитора, на котором открыто меню
     property string monitor: ""
-    // Где на экране центр значка, по которому открыли меню: под ним и выезжает карточка
-    property real anchorX: 100000
+    // Где на экране центр значка вдоль бара, по которому открыли меню: напротив него и карточка
+    property real anchorAt: 100000
     // Элемент бара, из которого растёт карточка (см. MorphCard.qml)
-    property real sourceX: 0
-    property real sourceWidth: 0
+    property real sourceStart: 0
+    property real sourceLength: 0
 
     // Вкладки группы значков, по которой открыли меню; пусто — показывать все
     property var groupTabs: []
@@ -43,9 +43,9 @@ Scope {
         }
         tab = tabId
         monitor = monitorName
-        if (centerX !== undefined) anchorX = centerX
-        sourceX = srcX ?? 0
-        sourceWidth = srcWidth ?? 0
+        if (centerX !== undefined) anchorAt = centerX
+        sourceStart = srcX ?? 0
+        sourceLength = srcWidth ?? 0
         groupTabs = tabIds ?? []
         shown = true
     }
@@ -104,9 +104,9 @@ Scope {
                 // Сама карточка рисуется только на целевом мониторе
                 visible: win.isTarget
                 shown: root.shown
-                anchorX: root.anchorX
-                sourceX: root.sourceX
-                sourceWidth: root.sourceWidth
+                anchorAt: root.anchorAt
+                sourceStart: root.sourceStart
+                sourceLength: root.sourceLength
                 openWidth: 400
                 openHeight: (root.tab === "sound" ? 520
                         : root.tab === "notifications" ? 440

@@ -14,17 +14,22 @@ Rectangle {
     signal middleClicked()
     signal scrolled(int delta)
 
-    height: Settings.barHeight - 12
-    width: Math.max(height, content.implicitWidth + 12)
-    radius: Settings.barRounded ? height / 2 : 0
+    // В боковом баре подпись стоит под значком
+    readonly property int side: Settings.barHeight - 12
+    height: Settings.vertical ? Math.max(side, content.implicitHeight + 6) : side
+    width: Settings.vertical ? Settings.barThickness - 10 : Math.max(side, content.implicitWidth + 12)
+    radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
     color: active ? Qt.alpha(Colors.text, 0.24)
          : area.containsMouse ? Qt.alpha(Colors.text, 0.16)
          : "transparent"
 
-    Row {
+    Grid {
         id: content
         anchors.centerIn: parent
-        spacing: 4
+        columns: Settings.vertical ? 1 : 100
+        spacing: Settings.vertical ? 1 : 4
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
         opacity: btn.dim
 
         TextMetrics {
@@ -35,7 +40,6 @@ Rectangle {
         }
 
         Text {
-            anchors.verticalCenter: parent.verticalCenter
             visible: btn.glyph !== ""
             text: btn.glyph
             color: Colors.text
@@ -43,9 +47,11 @@ Rectangle {
             font.pixelSize: Math.round(Settings.barHeight * 0.45)
         }
         Text {
-            anchors.verticalCenter: parent.verticalCenter
             visible: btn.label !== ""
-            width: Math.max(implicitWidth, sample.width)
+            width: Settings.vertical ? Settings.barThickness - 10 : Math.max(implicitWidth, sample.width)
+            horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Settings.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 6
             text: btn.label
             color: Colors.text
             font.family: Settings.uiFontFamily

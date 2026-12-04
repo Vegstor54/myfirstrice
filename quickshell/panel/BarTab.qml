@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Настройки бара: форма, положение, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
+// Настройки бара: форма, положение (сверху, снизу, слева или справа), отступы, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
 // Рабочие столы, часы, CPU и память настраиваются на страницах своих модулей (клик по модулю на баре в режиме редактирования).
 // Всё сохраняется в Settings (settings.json), бар меняется сразу.
 Flickable {
@@ -60,6 +60,48 @@ Flickable {
             BarChip {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
+                label: "Сверху"
+                selected: !Settings.atBottom && !Settings.vertical
+                onClicked: Settings.barPosition = "top"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Снизу"
+                selected: Settings.atBottom
+                onClicked: Settings.barPosition = "bottom"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Слева"
+                selected: Settings.atLeft
+                onClicked: Settings.barPosition = "left"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Справа"
+                selected: Settings.atRight
+                onClicked: Settings.barPosition = "right"
+            }
+        }
+
+        Text {
+            text: "Отступы бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 label: "Плавающий"
                 selected: !Settings.barAttached
                 onClicked: Settings.barAttached = false
@@ -75,7 +117,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "«К краям экрана»: бар занимает всю верхнюю кромку без отступов. У «Островов» он прижимает их к верхнему краю, а скругляются только нижние углы."
+            text: "«К краям экрана»: бар занимает всю кромку экрана без отступов. У «Островов» он прижимает их к краю, а скругляются только углы с другой стороны."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7
@@ -184,6 +226,44 @@ Flickable {
         }
 
         Text {
+            text: "Зоны бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Две"
+                selected: Settings.barZones === 2
+                onClicked: Settings.barZones = 2
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Три"
+                selected: Settings.barZones !== 2
+                onClicked: Settings.barZones = 3
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "«Две»: только начало и конец бара, элементы из центра переходят в конец первой зоны. Если после этого не менять расположение, «Три» вернёт их в центр."
+            wrapMode: Text.WordWrap
+            color: Colors.text
+            opacity: 0.7
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 13
+        }
+
+        Text {
             text: "Расположение элементов"
             color: Colors.text
             font.family: Settings.uiFontFamily
@@ -193,7 +273,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "Перетаскивайте элементы прямо в баре: влево, в центр или вправо, и меняйте их порядок."
+            text: "Перетаскивайте элементы прямо в баре из зоны в зону и меняйте их порядок."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7

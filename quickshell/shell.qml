@@ -9,7 +9,7 @@ ShellRoot {
     // Режим редактирования бара: экран с обоями поверх окон и панель убранных модулей
     BarEditMode {}
 
-    // Выезжающее меню под баром: уведомления, интернет, звук (открывается из BarIndicators)
+    // Выезжающее меню у бара: уведомления, интернет, звук (открывается из BarIndicators)
     QuickMenu { id: quickMenu }
 
     // Всплывающие карточки уведомлений (сам сервер уведомлений: NotificationState.qml)
@@ -37,38 +37,56 @@ ShellRoot {
             readonly property int activeWorkspaceId:
                 monitor?.activeWorkspace?.id ?? Hyprland.focusedWorkspace?.id ?? -1
 
-            // Окно всегда во всю ширину экрана без отступов, а отступы бара делает его прямоугольник внутри.
+            // Окно всегда во всю длину края без отступов, а отступы бара делает его прямоугольник внутри.
             // Раньше отступы были полями самого окна и после перезапуска не всегда обновлялись под сохранённую форму:
             // бар оставался «плавающим» даже в прямом режиме. Свойства прямоугольника обновляются всегда.
-            anchors { top: true; left: true; right: true }
-            // Окно всегда высотой с экран, чтобы перетаскиваемый элемент было видно где угодно. Размер не меняется:
+            anchors {
+                top: !Settings.atBottom
+                bottom: Settings.atBottom || Settings.vertical
+                left: !Settings.atRight
+                right: Settings.atRight || !Settings.vertical
+            }
+            // Окно всегда размером с экран, чтобы перетаскиваемый элемент было видно где угодно. Размер не меняется:
             // при изменении высоты на входе в режим редактирования мелькал растянутый кадр.
             // Место под окна (exclusiveZone) и область кликов (mask) остаются размером с бар
+            implicitWidth: modelData.width
             implicitHeight: modelData.height
-            exclusiveZone: Settings.barHeight + Settings.barTop
+            exclusiveZone: Settings.barThickness + Settings.barGap
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
             WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
             // Клики принимает только сам бар, а не прозрачные поля вокруг него. В стиле «острова»
-            // общей подложки нет, поэтому принимают только три острова: между ними клики идут в окна под баром
+            // общей подложки нет, поэтому принимают только три острова: между ними клики идут в окна позади
             mask: Region {
                 item: Settings.islands ? null : barRect
-                Region { item: barItems.islandItems[0] }
-                Region { item: barItems.islandItems[1] }
-                Region { item: barItems.islandItems[2] }
+                Region {
+                    x: barRect.x + barItems.islandItems[0].x
+                    y: barRect.y + barItems.islandItems[0].y
+                    width: barItems.islandItems[0].width
+                    height: barItems.islandItems[0].height
+                }
+                Region {
+                    x: barRect.x + barItems.islandItems[1].x
+                    y: barRect.y + barItems.islandItems[1].y
+                    width: barItems.islandItems[1].width
+                    height: barItems.islandItems[1].height
+                }
+                Region {
+                    x: barRect.x + barItems.islandItems[2].x
+                    y: barRect.y + barItems.islandItems[2].y
+                    width: barItems.islandItems[2].width
+                    height: barItems.islandItems[2].height
+                }
             }
 
             Rectangle {
                 id: barRect
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    topMargin: Settings.barTop
-                    leftMargin: Settings.barEdge
-                    rightMargin: Settings.barEdge
-                }
-                height: Settings.barHeight
+                // Положение задано числами, а не якорями: так переключение края не зависит от смены якорей
+                readonly property rect place: Settings.barGeometry(parent.width, parent.height)
+                x: place.x
+                y: place.y
+                width: place.width
+                height: place.height
                 // Прижатый к краям бар без скруглённых концов: «таблетка» у самой кромки экрана выглядела бы странно
                 radius: Settings.barRounded && !Settings.attached ? 999 : 0
                 // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems)
@@ -85,6 +103,8 @@ ShellRoot {
                     clockMenu: clockMenuScope
                     statMenu: statMenuScope
                     screenName: win.modelData.name
+                    screenWidth: win.modelData.width
+                    screenHeight: win.modelData.height
                 }
             }
         }

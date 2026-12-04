@@ -13,6 +13,8 @@ Singleton {
     property alias barRounded: adapter.barRounded
     property alias barStyle: adapter.barStyle
     property alias barAttached: adapter.barAttached
+    property alias barPosition: adapter.barPosition
+    property alias barZones: adapter.barZones
     property alias statStyle: adapter.statStyle
     property alias netStyle: adapter.netStyle
     property alias cpuStyle: adapter.cpuStyle
@@ -53,10 +55,36 @@ Singleton {
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
     // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
-    // (они прижимаются к верхней кромке, форма влияет только на скругление).
+    // (они прижимаются к кромке экрана, форма влияет только на скругление).
     readonly property bool attached: barAttached
     readonly property int barEdge: attached ? 0 : barSideMargin
-    readonly property int barTop: attached ? 0 : 8
+    // Край экрана, у которого стоит бар, и отступ бара от этого края. Меню и уведомления открываются с той же стороны.
+    // «Начало» и «конец» бара: у горизонтального это лево и право, у вертикального — верх и низ
+    // (поэтому barLeft и barRight у бокового бара означают верхнюю и нижнюю зоны)
+    readonly property bool atBottom: barPosition === "bottom"
+    readonly property bool atLeft: barPosition === "left"
+    readonly property bool atRight: barPosition === "right"
+    readonly property bool vertical: atLeft || atRight
+    readonly property int barGap: attached ? 0 : 8
+    // Толщина бара. Боковой шире: часы и значения в нём должны помещаться по ширине
+    readonly property int barThickness: vertical ? barHeight + 10 : barHeight
+
+    // Где стоит бар на экране screenWidth × screenHeight
+    function barGeometry(screenWidth, screenHeight) {
+        if (vertical)
+            return Qt.rect(atRight ? screenWidth - barGap - barThickness : barGap, barEdge,
+                           barThickness, screenHeight - 2 * barEdge)
+        return Qt.rect(barEdge, atBottom ? screenHeight - barGap - barThickness : barGap,
+                       screenWidth - 2 * barEdge, barThickness)
+    }
+    // Отрезок, который элемент бара занимает вдоль бара (в координатах экрана): из него вырастают меню
+    function barSpan(item) {
+        const a = item.mapToItem(null, 0, 0)
+        const b = item.mapToItem(null, item.width, item.height)
+        const start = vertical ? a.y : a.x
+        const length = (vertical ? b.y : b.x) - start
+        return { start: start, length: length, center: start + length / 2 }
+    }
 
     // Заливка кнопок, плиток и строк вместо обводки: оттенок от цвета текста,
     // поэтому в тёмной теме светлее фона карточки, в светлой темнее
@@ -80,9 +108,9 @@ Singleton {
     signal barAddMoved(string key, real x, real y)
     signal barAddDropped(string key, real x, real y)
     property string barAddHint: ""
-    // Монитор с панелью редактирования и её высота
+    // Монитор с панелью редактирования и место, которое она занимает на экране
     property string barEditMonitor: ""
-    property int barCardHeight: 0
+    property rect barCardRect: Qt.rect(0, 0, 0, 0)
     // Клик по модулю на баре в режиме редактирования
     signal barModuleClicked(string id)
 
@@ -139,6 +167,10 @@ Singleton {
             property string barStyle: "solid"
             // Сплошной бар прижат к краям экрана (без отступов), независимо от скругления элементов
             property bool barAttached: false
+            // Край экрана для бара: "top", "bottom", "left" или "right"
+            property string barPosition: "top"
+            // Число зон бара: 3 — начало, центр и конец; 2 — только начало и конец
+            property int barZones: 3
             // Вид CPU и памяти в баре по умолчанию: "text" — значок и значение, "gauge" — кольцо-«спидометр» без стрелки,
             // "bar" — сегментная полоска. Пока у модуля нет своего выбора (cpuStyle, ramStyle), берётся этот
             property string statStyle: "text"
