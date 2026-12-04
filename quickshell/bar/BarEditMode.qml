@@ -10,7 +10,7 @@ import ".."
 // Открывается командой `quickshell ipc call baredit toggle` (для бинда) или пунктом Style → Бар.
 // Окна закрываются непрозрачным экраном с обоями; поверх него остаётся сам бар (shell.qml поднимает
 // его на слой выше), и в баре элементы можно таскать: между зонами, по порядку, а чтобы убрать
-// элемент, его надо утащить вниз. Под баром панель настроек:
+// элемент, его надо перетащить в зону «Убрать». Под баром панель настроек:
 //   «Модули» — включить или выключить модуль, шестерёнка открывает настройки модуля;
 //   «Вид»    — форма, положение, стиль и размер бара (BarTab.qml);
 //   «Цвет»   — цвет бара.
@@ -127,6 +127,7 @@ Scope {
             root.committed = root.current
             root.history = []
             root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
+            Settings.barEditMonitor = root.anchorMonitor
             root.page = "modules"
             root.modulePage = ""
         }
@@ -215,6 +216,29 @@ Scope {
 
                     MouseArea { anchors.fill: parent }
 
+                    // Зона «Убрать»: поверх шапки, пока что-то перетаскивают в баре
+                    Rectangle {
+                        anchors { top: parent.top; left: parent.left; right: parent.right }
+                        height: Settings.barRemoveHeight
+                        z: 5
+                        visible: Settings.barDragHint !== ""
+                        radius: card.radius
+                        // Подсказка этой строкой означает, что курсор уже над зоной (см. BarItems.dragHint)
+                        readonly property bool over: Settings.barDragHint.indexOf("убрать из бара") >= 0
+                        color: over ? Colors.error : Colors.surfaceContainerHighest
+                        border.width: 2
+                        border.color: Colors.error
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.over ? "Отпустите, чтобы убрать" : "Убрать: перетащите сюда"
+                            color: parent.over ? Colors.surface : Colors.text
+                            font.family: Settings.uiFontFamily
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 20
@@ -290,7 +314,7 @@ Scope {
                             Layout.fillWidth: true
                             visible: root.modulePage === "" || Settings.barDragHint !== ""
                             text: Settings.barDragHint !== "" ? Settings.barDragHint
-                                : "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, утащите его вниз. Esc закрывает режим."
+                                : "Перетаскивайте элементы в баре: между зонами и по порядку. Чтобы убрать элемент, перетащите его в зону «Убрать», которая появится под баром. Правый клик по группе значков разъединяет её. Esc закрывает режим."
                             wrapMode: Text.WordWrap
                             color: Colors.text
                             opacity: 0.65

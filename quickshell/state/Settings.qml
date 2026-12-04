@@ -75,6 +75,9 @@ Singleton {
     property bool barEditing: false
     // Что произойдёт, если отпустить перетаскиваемый элемент бара; в файл не сохраняется
     property string barDragHint: ""
+    // Монитор с панелью редактирования и высота зоны «Убрать» в её верхней части
+    property string barEditMonitor: ""
+    readonly property int barRemoveHeight: 64
 
     // Включён ли модуль бара (выключенные перечислены в barOff)
     function moduleOn(key) { return barOff.split(",").indexOf(key) < 0 }
