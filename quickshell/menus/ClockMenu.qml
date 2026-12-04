@@ -17,6 +17,9 @@ Scope {
     // Имя монитора, на котором открыто меню, и центр часов на экране: под ними выезжает карточка
     property string monitor: ""
     property real anchorX: 100000
+    // Элемент бара, из которого растёт карточка (см. MorphCard.qml)
+    property real sourceX: 0
+    property real sourceWidth: 0
 
     // Название часового пояса (Asia/Vladivostok), читается один раз
     property string timezone: ""
@@ -25,13 +28,15 @@ Scope {
     readonly property var monthsGen: ["января", "февраля", "марта", "апреля", "мая", "июня",
                                       "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 
-    function toggle(monitorName, centerX) {
+    function toggle(monitorName, centerX, srcX, srcWidth) {
         if (shown && monitor === monitorName) {
             shown = false
             return
         }
         monitor = monitorName
         if (centerX !== undefined) anchorX = centerX
+        sourceX = srcX ?? 0
+        sourceWidth = srcWidth ?? 0
         shown = true
     }
 
@@ -87,7 +92,7 @@ Scope {
             readonly property bool isTarget: root.monitor === modelData.name
 
             // Окно есть на каждом мониторе: клик вне меню на любом из них закрывает его
-            visible: root.shown || fade.running
+            visible: card.active
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
@@ -117,31 +122,16 @@ Scope {
                 }
             }
 
-            Rectangle {
+            MorphCard {
                 id: card
                 // Сама карточка рисуется только на целевом мониторе
                 visible: win.isTarget
-                property real slide: root.shown ? 0 : -16
-
-                anchors.top: parent.top
-                // Под баром: 8 — его отступ от края, ещё 8 — зазор до меню
-                anchors.topMargin: Settings.barHeight + Settings.barTop + 8 + slide
-                // Стоит под часами, но не выходит за края экрана
-                x: Math.max(Settings.barSideMargin,
-                            Math.min(parent.width - width - Settings.barSideMargin, root.anchorX - width / 2))
-                width: 700
-                height: 400
-                radius: Settings.r(24)
-                color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
-                border.width: 1
-                border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
-                opacity: root.shown ? 1 : 0
-
-                Behavior on opacity { NumberAnimation { id: fade; duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on slide   { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                // Клики по карточке не должны закрывать меню
-                MouseArea { anchors.fill: parent }
+                shown: root.shown
+                anchorX: root.anchorX
+                sourceX: root.sourceX
+                sourceWidth: root.sourceWidth
+                openWidth: 700
+                openHeight: 400
 
                 RowLayout {
                     anchors.fill: parent

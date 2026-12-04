@@ -139,6 +139,10 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: stat.menu?.toggle(stat.kind, stat.screenName, stat.mapToItem(null, stat.width / 2, 0).x)
+        onClicked: {
+            const left = stat.mapToItem(null, 0, 0).x
+            const right = stat.mapToItem(null, stat.width, 0).x
+            stat.menu?.toggle(stat.kind, stat.screenName, (left + right) / 2, left, right - left)
+        }
     }
 }
