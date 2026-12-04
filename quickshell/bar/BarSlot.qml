@@ -34,6 +34,12 @@ Item {
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
 
+    y: dragging ? host.dragY : 0
+    Behavior on y {
+        enabled: !slot.dragging
+        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+    }
+
     Item {
         id: holder
         width: childrenRect.width

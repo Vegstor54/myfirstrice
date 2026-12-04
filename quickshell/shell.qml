@@ -41,7 +41,10 @@ ShellRoot {
             // Раньше отступы были полями самого окна и после перезапуска не всегда обновлялись под сохранённую форму:
             // бар оставался «плавающим» даже в прямом режиме. Свойства прямоугольника обновляются всегда.
             anchors { top: true; left: true; right: true }
-            implicitHeight: Settings.barHeight + Settings.barTop
+            // В режиме редактирования окно растягивается на весь экран, чтобы перетаскиваемый элемент
+            // было видно где угодно. Место под окна и область кликов остаются размером с бар
+            implicitHeight: Settings.barEditing ? modelData.height : Settings.barHeight + Settings.barTop
+            exclusiveZone: Settings.barHeight + Settings.barTop
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
             WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
@@ -57,11 +60,14 @@ ShellRoot {
             Rectangle {
                 id: barRect
                 anchors {
-                    fill: parent
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
                     topMargin: Settings.barTop
                     leftMargin: Settings.barEdge
                     rightMargin: Settings.barEdge
                 }
+                height: Settings.barHeight
                 // Прижатый к краям бар без скруглённых концов: «таблетка» у самой кромки экрана выглядела бы странно
                 radius: Settings.barRounded && !Settings.attached ? 999 : 0
                 // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems)

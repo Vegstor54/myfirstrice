@@ -205,7 +205,7 @@ Item {
     // ---- Подсказки при перетаскивании ----
     // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
     readonly property string dragZone: {
-        if (dragKey === "" || dragOut) return ""
+        if (dragKey === "" || dragOut || dragAway) return ""
         const c = dragX + widthOf(dragKey) / 2
         return c < width / 3 ? "left" : c > width * 2 / 3 ? "right" : "center"
     }
@@ -216,6 +216,7 @@ Item {
     readonly property string dragHint: {
         if (dragKey === "") return ""
         if (dragOut) return "Отпустите, чтобы убрать из бара"
+        if (dragAway) return "Сюда нельзя: элемент вернётся на место"
         if (mergeTarget !== "") return "Отпустите, чтобы объединить со значком «" + indNames[mergeTarget] + "»"
         if (mergeCand !== "") return "Задержите, чтобы объединить со значком «" + indNames[mergeCand] + "»"
         return dragZone === "left" ? "Встанет слева" : dragZone === "right" ? "Встанет справа" : "Встанет по центру"
@@ -293,6 +294,10 @@ Item {
     property string mergeTarget: ""
     // Элемент держат над зоной «Убрать» (BarEditMode): при отпускании он уберётся
     property bool dragOut: false
+    // Элемент не над баром и не над зоной «Убрать»: при отпускании вернётся, где был
+    property bool dragAway: false
+    // Смещение перетаскиваемого элемента от бара по вертикали
+    property real dragY: 0
 
     // Высота курсора в окне бара в момент нажатия
     property real pressY0: 0
@@ -305,6 +310,8 @@ Item {
         mergeCand = ""
         mergeTarget = ""
         dragOut = false
+        dragAway = false
+        dragY = 0
         dragKey = slot.key
         preview = layout
     }
@@ -344,13 +351,20 @@ Item {
         if (dragKey === "") return
 
         const w = widthOf(dragKey)
-        dragX = Math.max(0, Math.min(width - w, pointerX0 + tx - grab))
+        const pointerY = Settings.barTop + pressY0 + ty
+        const onBar = pointerY <= Settings.barTop + Settings.barHeight + 4
+        // На баре элемент держится в его строке и границах, вне бара свободно идёт за курсором
+        dragX = onBar ? Math.max(0, Math.min(width - w, pointerX0 + tx - grab)) : pointerX0 + tx - grab
+        dragY = onBar ? 0 : ty
         const c = dragX + w / 2
 
         // Курсор над зоной «Убрать»: раскладку не трогаем, при отпускании элемент уберётся из бара.
         // Просто потянуть вниз мимо зоны ничего не удаляет
-        dragOut = overRemoveZone(pointerX0 + tx, Settings.barTop + pressY0 + ty)
-        if (dragOut) {
+        dragOut = overRemoveZone(pointerX0 + tx, pointerY)
+        dragAway = !onBar && !dragOut
+        // Неверное место: предварительную раскладку возвращаем к сохранённой
+        if (dragAway) preview = stored
+        if (dragOut || dragAway) {
             if (mergeCand !== "") {
                 mergeCand = ""
                 mergeTarget = ""
@@ -430,14 +444,17 @@ Item {
         const target = mergeTarget
         const p = preview
         const out = dragOut
+        const away = dragAway
         const members = [key].concat(followers(key))
         mergeTimer.stop()
         dragKey = ""
         mergeCand = ""
         mergeTarget = ""
         dragOut = false
+        dragAway = false
         preview = null
 
+        if (away) return
         if (target !== "") {
             merge(key, target)
             return
