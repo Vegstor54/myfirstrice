@@ -23,8 +23,11 @@ Rectangle {
     // Открывает меню под значком: передаёт его центр по горизонтали в координатах экрана
     function openMenu(tabId, button) {
         const x = button.mapToItem(null, button.width / 2, 0).x
+        // Карточка вырастает из всей «таблетки» группы
+        const left = group.mapToItem(null, 0, 0).x
+        const right = group.mapToItem(null, group.width, 0).x
         // Меню покажет вкладки только этой группы значков
-        menu?.toggle(tabId, screenName, x, modules)
+        menu?.toggle(tabId, screenName, x, modules, left, right - left)
     }
 
     height: Settings.barHeight - 8

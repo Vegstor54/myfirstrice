@@ -18,6 +18,9 @@ Scope {
     property string monitor: ""
     // Где на экране центр значка, по которому открыли меню: под ним и выезжает карточка
     property real anchorX: 100000
+    // Элемент бара, из которого растёт карточка (см. MorphCard.qml)
+    property real sourceX: 0
+    property real sourceWidth: 0
 
     // Вкладки группы значков, по которой открыли меню; пусто — показывать все
     property var groupTabs: []
@@ -33,7 +36,7 @@ Scope {
 
     // Открывает меню на нужной вкладке. Пока меню открыто, фон накрывает и бар,
     // поэтому закрывает его клик куда угодно вне меню; вкладки переключаются кликом по ним.
-    function toggle(tabId, monitorName, centerX, tabIds) {
+    function toggle(tabId, monitorName, centerX, tabIds, srcX, srcWidth) {
         if (shown && monitor === monitorName) {
             shown = false
             return
@@ -41,6 +44,8 @@ Scope {
         tab = tabId
         monitor = monitorName
         if (centerX !== undefined) anchorX = centerX
+        sourceX = srcX ?? 0
+        sourceWidth = srcWidth ?? 0
         groupTabs = tabIds ?? []
         shown = true
     }
@@ -66,7 +71,7 @@ Scope {
             readonly property bool isTarget: root.monitor === modelData.name
 
             // Окно есть на каждом мониторе: клик вне меню на любом из них закрывает его
-            visible: root.shown || fade.running
+            visible: card.active
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
@@ -94,36 +99,19 @@ Scope {
                 }
             }
 
-            Rectangle {
+            MorphCard {
                 id: card
                 // Сама карточка рисуется только на целевом мониторе
                 visible: win.isTarget
-                // Выезжает сверху вниз: смещение и прозрачность
-                property real slide: root.shown ? 0 : -16
-
-                anchors.top: parent.top
-                // Под баром: 8 — его отступ от края, ещё 8 — зазор до меню
-                anchors.topMargin: Settings.barHeight + Settings.barTop + 8 + slide
-                // По горизонтали стоит под значком, но не выходит за края экрана
-                x: Math.max(Settings.barSideMargin,
-                            Math.min(parent.width - width - Settings.barSideMargin, root.anchorX - width / 2))
-                width: 400
-                height: (root.tab === "sound" ? 520
+                shown: root.shown
+                anchorX: root.anchorX
+                sourceX: root.sourceX
+                sourceWidth: root.sourceWidth
+                openWidth: 400
+                openHeight: (root.tab === "sound" ? 520
                         : root.tab === "notifications" ? 440
                         : root.tab === "bluetooth" ? 400 : 260)
                         - (root.tabs.length > 1 ? 0 : 52)
-                radius: Settings.r(24)
-                color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
-                border.width: 1
-                border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
-                opacity: root.shown ? 1 : 0
-
-                Behavior on opacity { NumberAnimation { id: fade; duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on slide   { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on height  { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-
-                // Клики по карточке не должны закрывать меню
-                MouseArea { anchors.fill: parent }
 
                 ColumnLayout {
                     anchors.fill: parent

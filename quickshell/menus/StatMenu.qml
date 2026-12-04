@@ -16,8 +16,11 @@ Scope {
     property string kind: "cpu"       // "cpu" или "ram"
     property string monitor: ""
     property real anchorX: 100000
+    // Элемент бара, из которого растёт карточка (см. MorphCard.qml)
+    property real sourceX: 0
+    property real sourceWidth: 0
 
-    function toggle(statKind, monitorName, centerX) {
+    function toggle(statKind, monitorName, centerX, srcX, srcWidth) {
         if (shown && monitor === monitorName && kind === statKind) {
             shown = false
             return
@@ -25,6 +28,8 @@ Scope {
         kind = statKind
         monitor = monitorName
         if (centerX !== undefined) anchorX = centerX
+        sourceX = srcX ?? 0
+        sourceWidth = srcWidth ?? 0
         shown = true
     }
 
@@ -71,7 +76,7 @@ Scope {
 
             readonly property bool isTarget: root.monitor === modelData.name
 
-            visible: root.shown || fade.running
+            visible: card.active
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
@@ -98,34 +103,22 @@ Scope {
                 }
             }
 
-            Rectangle {
+            MorphCard {
                 id: card
+                // Сама карточка рисуется только на целевом мониторе
                 visible: win.isTarget
-                property real slide: root.shown ? 0 : -16
-
-                anchors.top: parent.top
-                anchors.topMargin: Settings.barHeight + Settings.barTop + 8 + slide
-                x: Math.max(Settings.barSideMargin,
-                            Math.min(parent.width - width - Settings.barSideMargin, root.anchorX - width / 2))
-                width: 440
-                height: content.implicitHeight + 40
-                radius: Settings.r(24)
-                color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
-                border.width: 1
-                border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
-                opacity: root.shown ? 1 : 0
-
-                Behavior on opacity { NumberAnimation { id: fade; duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on slide { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                // Клики по самой карточке не закрывают меню
-                MouseArea { anchors.fill: parent }
+                shown: root.shown
+                anchorX: root.anchorX
+                sourceX: root.sourceX
+                sourceWidth: root.sourceWidth
+                openWidth: 440
+                openHeight: content.implicitHeight + 40
 
                 ColumnLayout {
                     id: content
                     x: 20
                     y: 20
-                    width: card.width - 40
+                    width: card.openWidth - 40
                     spacing: 18
 
                     RowLayout {

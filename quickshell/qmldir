@@ -26,6 +26,7 @@ BarEditMode bar/BarEditMode.qml
 BarChip panel/BarChip.qml
 WallpaperTab panel/WallpaperTab.qml
 BarIndicators bar/BarIndicators.qml
+MorphCard menus/MorphCard.qml
 QuickMenu menus/QuickMenu.qml
 ClockMenu menus/ClockMenu.qml
 VolumeSlider menus/VolumeSlider.qml

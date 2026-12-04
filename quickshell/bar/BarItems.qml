@@ -652,8 +652,11 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.clockMenu?.toggle(root.screenName,
-                    clockButton.mapToItem(null, clockButton.width / 2, 0).x)
+                onClicked: {
+                    const left = clockButton.mapToItem(null, 0, 0).x
+                    const right = clockButton.mapToItem(null, clockButton.width, 0).x
+                    root.clockMenu?.toggle(root.screenName, (left + right) / 2, left, right - left)
+                }
             }
         }
     }
