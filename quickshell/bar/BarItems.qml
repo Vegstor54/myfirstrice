@@ -28,6 +28,9 @@ Item {
     // Двигать элементы можно только в режиме редактирования (BarEditMode.qml)
     readonly property bool editing: Settings.barEditing
     readonly property var zones: ["left", "center", "right"]
+    // Зоны, в которые сейчас можно ставить элементы
+    readonly property bool twoZones: Settings.barZones === 2
+    readonly property var activeZones: twoZones ? ["left", "right"] : zones
     // Зона по умолчанию для каждого элемента: сюда попадают новые и потерянные
     readonly property var defaultZone: ({
         logo: "left", workspaces: "left", clock: "center", media: "center", cava: "center",
@@ -65,11 +68,16 @@ Item {
         return out
     }
 
-    readonly property var stored: normalize({
-        left: parseList(Settings.barLeft),
-        center: parseList(Settings.barCenter),
-        right: parseList(Settings.barRight)
-    })
+    // При двух зонах элементы из центра показываются в конце первой зоны. Сами настройки при этом
+    // не переписываются, пока раскладку не меняют, так что возврат к трём зонам вернёт центр на место
+    readonly property var stored: {
+        const l = normalize({
+            left: parseList(Settings.barLeft),
+            center: parseList(Settings.barCenter),
+            right: parseList(Settings.barRight)
+        })
+        return twoZones ? { left: l.left.concat(l.center), center: [], right: l.right } : l
+    }
 
     // Во время перетаскивания показываем предварительную раскладку, сохраняем при отпускании
     property var preview: null
@@ -229,14 +237,17 @@ Item {
     }
 
     // ---- Подсказки при перетаскивании ----
-    // Зона, в которую попадёт перетаскиваемый элемент: те же трети бара, что и в dragMoved
+    // Зона, в которую попадёт перетаскиваемый элемент: те же доли бара, что и в dragMoved
     readonly property string dragZone: {
         if (addX >= 0) return zoneAt(addX)
         if (dragKey === "" || dragOut || dragAway) return ""
         const c = dragPos + lengthOf(dragKey) / 2
         return zoneAt(c)
     }
-    function zoneAt(x) { return x < barLength / 3 ? "left" : x > barLength * 2 / 3 ? "right" : "center" }
+    function zoneAt(x) {
+        return activeZones[Math.max(0, Math.min(activeZones.length - 1,
+                                                Math.floor(x / barLength * activeZones.length)))]
+    }
     function zoneHint(z) {
         return z === "left" ? (vertical ? "Встанет сверху" : "Встанет слева")
              : z === "right" ? (vertical ? "Встанет снизу" : "Встанет справа")
@@ -362,9 +373,9 @@ Item {
         when: root.dragKey !== ""
     }
 
-    // Три зоны: видны во время перетаскивания, выбранная подсвечена
+    // Зоны: видны во время перетаскивания, выбранная подсвечена
     Repeater {
-        model: root.zones
+        model: root.activeZones
 
         Rectangle {
             required property string modelData
@@ -372,11 +383,12 @@ Item {
             readonly property bool current: root.dragZone === modelData
 
             visible: root.dragKey !== "" || root.addX >= 0
-            x: root.vertical ? 2 : index * root.width / 3 + 2
-            y: root.vertical ? index * root.height / 3 + 2 : 2
+            readonly property real share: root.barLength / root.activeZones.length
+            x: root.vertical ? 2 : index * share + 2
+            y: root.vertical ? index * share + 2 : 2
             z: -0.5
-            width: root.vertical ? root.width - 4 : root.width / 3 - 4
-            height: root.vertical ? root.height / 3 - 4 : root.height - 4
+            width: root.vertical ? root.width - 4 : share - 4
+            height: root.vertical ? share - 4 : root.height - 4
             radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
             color: Qt.alpha(Colors.primary, current ? 0.28 : 0.06)
             border.width: 1
@@ -539,7 +551,7 @@ Item {
             mergeTimer.stop()
         }
 
-        // Зона по центру перетаскиваемого элемента: треть бара в начале, в середине, в конце
+        // Зона по центру перетаскиваемого элемента (трети бара, а при двух зонах — половины)
         const zone = zoneAt(c)
 
         // Группа значков переезжает целиком: остальные её члены встают следом за первым

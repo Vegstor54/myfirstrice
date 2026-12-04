@@ -98,7 +98,7 @@ Scope {
     // Всё, что можно поменять в этом режиме: расположение, модули, вид, цвет и настройки модулей
     readonly property var editKeys: [
         "barLeft", "barCenter", "barRight", "indGroups", "barOff", "showLogo",
-        "barColor", "barSize", "barRounded", "barStyle", "barAttached", "barPosition", "uiRounded",
+        "barColor", "barSize", "barRounded", "barStyle", "barAttached", "barPosition", "barZones", "uiRounded",
         "wsMode", "netStyle", "statStyle", "cpuStyle", "ramStyle", "cpuLabel", "ramLabel",
         "cpuShowTemp", "ramValue",
         "clockSeconds", "clock24", "clockDate", "clockCustom"

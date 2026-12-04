@@ -14,6 +14,7 @@ Singleton {
     property alias barStyle: adapter.barStyle
     property alias barAttached: adapter.barAttached
     property alias barPosition: adapter.barPosition
+    property alias barZones: adapter.barZones
     property alias statStyle: adapter.statStyle
     property alias netStyle: adapter.netStyle
     property alias cpuStyle: adapter.cpuStyle
@@ -168,6 +169,8 @@ Singleton {
             property bool barAttached: false
             // Край экрана для бара: "top", "bottom", "left" или "right"
             property string barPosition: "top"
+            // Число зон бара: 3 — начало, центр и конец; 2 — только начало и конец
+            property int barZones: 3
             // Вид CPU и памяти в баре по умолчанию: "text" — значок и значение, "gauge" — кольцо-«спидометр» без стрелки,
             // "bar" — сегментная полоска. Пока у модуля нет своего выбора (cpuStyle, ramStyle), берётся этот
             property string statStyle: "text"

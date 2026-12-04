@@ -226,6 +226,44 @@ Flickable {
         }
 
         Text {
+            text: "Зоны бара"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Две"
+                selected: Settings.barZones === 2
+                onClicked: Settings.barZones = 2
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Три"
+                selected: Settings.barZones !== 2
+                onClicked: Settings.barZones = 3
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "«Две»: только начало и конец бара, элементы из центра переходят в конец первой зоны. Если после этого не менять расположение, «Три» вернёт их в центр."
+            wrapMode: Text.WordWrap
+            color: Colors.text
+            opacity: 0.7
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 13
+        }
+
+        Text {
             text: "Расположение элементов"
             color: Colors.text
             font.family: Settings.uiFontFamily
@@ -235,7 +273,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "Перетаскивайте элементы прямо в баре: в начало, в центр или в конец, и меняйте их порядок."
+            text: "Перетаскивайте элементы прямо в баре из зоны в зону и меняйте их порядок."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7
