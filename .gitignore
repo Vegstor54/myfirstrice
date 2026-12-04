@@ -8,3 +8,6 @@ quickshell/settings.json
 
 # Qt-палитру тоже создаёт matugen
 qt6ct/colors/matugen.conf
+
+# Выбранный пресет анимации столов (пишет панель)
+hypr/workspace-preset

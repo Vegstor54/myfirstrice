@@ -49,6 +49,7 @@ Flickable {
                     { label: "Автозапуск",    path: "conf/autostart.lua", icon: "󰜉" },
                     { label: "Внешний вид",   path: "conf/look.lua",      icon: "󰃣" },
                     { label: "Анимации",      path: "conf/animations.lua", icon: "󰔛" },
+                    { label: "Пресеты столов", path: "conf/workspace_presets.lua", icon: "󰔛" },
                     { label: "Раскладки",     path: "conf/layouts.lua",   icon: "󰕰" },
                     { label: "Ввод",          path: "conf/input.lua",     icon: "󰌌" },
                     { label: "Горячие клавиши", path: "conf/binds.lua",   icon: "󰘳" },

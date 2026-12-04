@@ -37,6 +37,15 @@ bash ~/.config/matugen/wallpaper-sync.sh /путь/к/обоям.png
 Для Qt-приложений нужен `qt6ct`, для браузеров `xdg-desktop-portal-gtk`.
 Конфиг qt6ct лежит в `qt6ct/` (`~/.config/qt6ct` — симлинк на него), палитру `qt6ct/colors/matugen.conf` создаёт matugen.
 
+## Анимации переключения столов
+
+SUPER+S → Style → «Анимации столов»: «Затухание» (по умолчанию), «Сдвиг», «Сдвиг по вертикали»,
+«Мягкий сдвиг», «Мягкий по вертикали», «Пружина» и «Без анимации». Выбор применяется сразу
+(`hyprctl reload`) и действует также на magic-стол.
+
+Пресеты описаны в `hypr/conf/workspace_presets.lua`, выбранный записан в `~/.config/hypr/workspace-preset`
+(в git его нет). Строки `workspaces*` в `conf/animations.lua` не добавляйте: их задаёт пресет.
+
 ## Мониторы (kanshi)
 
 Раскладку мониторов задаёт панель: SUPER+S → пункт **Displays** (страница «Дисплеи»).

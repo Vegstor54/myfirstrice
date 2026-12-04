@@ -12,6 +12,7 @@ BarTab panel/BarTab.qml
 ClockSettingsTab panel/ClockSettingsTab.qml
 NetworkTab tabs/NetworkTab.qml
 ShapeTab panel/ShapeTab.qml
+AnimationsTab panel/AnimationsTab.qml
 ThemeModeRow panel/ThemeModeRow.qml
 WorkspacesSettingsTab panel/WorkspacesSettingsTab.qml
 Workspaces bar/Workspaces.qml
