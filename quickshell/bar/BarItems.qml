@@ -246,15 +246,15 @@ Item {
             for (const g of groups) {
                 if (g.indexOf(key) < 0) { next.push(g); continue }
                 const rest = g.filter(m => m !== key)
-                if (rest.length > 0) {
-                    // Остаток группы занимает место прежнего первого значка
+                // Если добавляемый был первым в группе, остаток занимает его место
+                if (rest.length > 0 && g[0] === key) {
                     for (const z of zones) {
                         L[z] = L[z].filter(k => k !== rest[0])
                         const i = L[z].indexOf(g[0])
                         if (i >= 0) L[z].splice(i + 1, 0, rest[0])
                     }
-                    next.push(rest)
                 }
+                if (rest.length > 0) next.push(rest)
                 next.push([key])
             }
             Settings.indGroups = serializeGroups(next)
