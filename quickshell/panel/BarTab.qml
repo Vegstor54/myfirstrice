@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 
-// Настройки бара: форма, положение (сверху или снизу), отступы, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
+// Настройки бара: форма, положение (сверху, снизу, слева или справа), отступы, стиль (сплошной или острова) и размер. Кнопка с логотипом — в «Модули бара» (плитка «Лого»).
 // Рабочие столы, часы, CPU и память настраиваются на страницах своих модулей (клик по модулю на баре в режиме редактирования).
 // Всё сохраняется в Settings (settings.json), бар меняется сразу.
 Flickable {
@@ -61,7 +61,7 @@ Flickable {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 label: "Сверху"
-                selected: !Settings.atBottom
+                selected: !Settings.atBottom && !Settings.vertical
                 onClicked: Settings.barPosition = "top"
             }
             BarChip {
@@ -70,6 +70,20 @@ Flickable {
                 label: "Снизу"
                 selected: Settings.atBottom
                 onClicked: Settings.barPosition = "bottom"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Слева"
+                selected: Settings.atLeft
+                onClicked: Settings.barPosition = "left"
+            }
+            BarChip {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Справа"
+                selected: Settings.atRight
+                onClicked: Settings.barPosition = "right"
             }
         }
 
@@ -221,7 +235,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: "Перетаскивайте элементы прямо в баре: влево, в центр или вправо, и меняйте их порядок."
+            text: "Перетаскивайте элементы прямо в баре: в начало, в центр или в конец, и меняйте их порядок."
             wrapMode: Text.WordWrap
             color: Colors.text
             opacity: 0.7

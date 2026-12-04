@@ -14,8 +14,9 @@ Item {
 
     readonly property bool dragging: host.dragKey === key
 
-    width: holder.childrenRect.width
-    height: host.height
+    // Вдоль бара элемент занимает свою длину, поперёк — всю толщину бара
+    width: host.vertical ? host.width : holder.width
+    height: host.vertical ? holder.height : host.height
     z: dragging ? 10 : 0
     opacity: dragging ? (host.dragOut ? 0.3 : 0.85) : 1
     // При переполнении BarItems уменьшает масштаб слотов. Масштабируем от
@@ -28,22 +29,25 @@ Item {
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
     // Остальные элементы плавно сдвигаются; сам перетаскиваемый идёт строго за мышью
-    x: dragging ? host.dragX : host.layoutX(key)
+    x: host.vertical ? (dragging ? host.dragCross : 0) : (dragging ? host.dragPos : host.layoutPos(key))
     Behavior on x {
         enabled: !slot.dragging
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
 
-    y: dragging ? host.dragY : 0
+    y: host.vertical ? (dragging ? host.dragPos : host.layoutPos(key)) : (dragging ? host.dragCross : 0)
     Behavior on y {
         enabled: !slot.dragging
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
 
+    // Содержимое само по себе без якорей: поперёк бара его центрирует эта обёртка
     Item {
         id: holder
         width: childrenRect.width
-        height: slot.height
+        height: childrenRect.height
+        x: slot.host.vertical ? Math.round((slot.width - width) / 2) : 0
+        y: slot.host.vertical ? 0 : Math.round((slot.height - height) / 2)
     }
 
     // Режим редактирования: рамка вокруг элемента, а клики до содержимого не доходят

@@ -14,16 +14,18 @@ Rectangle {
     // Число столбиков должно совпадать с bars в cava.conf
     readonly property int barCount: 12
     readonly property int barWidth: Math.max(2, Math.round(Settings.barHeight * 0.1))
-    readonly property int maxBarHeight: pill.height - 6
+    // Наибольшая длина столбика: поперёк бара
+    readonly property int maxBarHeight: (vertical ? pill.width : pill.height) - 6
 
     property bool available: false
     property var values: []
 
     readonly property bool shown: available
 
-    height: Settings.barHeight - 8
-    width: row.implicitWidth + 20
-    radius: Settings.barRounded ? height / 2 : 0
+    readonly property bool vertical: Settings.vertical
+    height: vertical ? row.implicitHeight + 20 : Settings.barHeight - 8
+    width: vertical ? Settings.barThickness - 8 : row.implicitWidth + 20
+    radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
     color: Qt.alpha(Colors.text, 0.10)
 
     // Есть ли cava в системе
@@ -48,30 +50,34 @@ Rectangle {
         onRunningChanged: if (!running) pill.values = []
     }
 
-    // Ряд фиксированной высоты: столбики стоят на общем нижнем крае и тянутся вверх
-    Row {
+    // Столбики стоят на общем крае и тянутся от него: в горизонтальном баре вверх,
+    // в боковом — от края экрана к его середине
+    Grid {
         id: row
         anchors.centerIn: parent
-        height: pill.maxBarHeight
+        columns: pill.vertical ? 1 : pill.barCount
         spacing: Math.max(1, Math.round(pill.barWidth / 2))
 
         Repeater {
             model: pill.barCount
 
             Item {
+                id: cell
                 required property int index
                 readonly property real level: Math.min(1, Math.max(0, (pill.values[index] ?? 0) / 100))
+                readonly property int length: Math.max(2, Math.round(level * pill.maxBarHeight))
 
-                width: pill.barWidth
-                height: row.height
+                width: pill.vertical ? pill.maxBarHeight : pill.barWidth
+                height: pill.vertical ? pill.barWidth : pill.maxBarHeight
 
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: Math.max(2, Math.round(parent.level * pill.maxBarHeight))
-                    radius: Settings.barRounded ? width / 2 : 0
+                    x: Settings.atRight ? parent.width - width : 0
+                    y: pill.vertical ? 0 : parent.height - height
+                    width: pill.vertical ? cell.length : parent.width
+                    height: pill.vertical ? parent.height : cell.length
+                    radius: Settings.barRounded ? pill.barWidth / 2 : 0
                     color: Colors.text
-                    opacity: 0.45 + 0.55 * parent.level
+                    opacity: 0.45 + 0.55 * cell.level
                 }
             }
         }

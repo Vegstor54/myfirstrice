@@ -242,12 +242,14 @@ Scope {
                 Rectangle {
                     id: card
                     visible: win.isFocused
-                    anchors.horizontalCenter: parent.horizontalCenter
                     // Вплотную к бару, чтобы не гонять мышь через весь экран
-                    readonly property int barOffset: Settings.barHeight + Settings.barGap + 12
-                    y: Settings.atBottom ? parent.height - barOffset - height : barOffset
-                    width: Math.min(parent.width - 48, 720)
-                    height: Math.min(parent.height - barOffset - 24, 500)
+                    readonly property int barOffset: Settings.barThickness + Settings.barGap + 12
+                    width: Math.min(parent.width - (Settings.vertical ? barOffset + 24 : 48), 720)
+                    height: Math.min(parent.height - (Settings.vertical ? 48 : barOffset + 24), 500)
+                    x: Settings.atLeft ? barOffset : Settings.atRight ? parent.width - barOffset - width
+                       : (parent.width - width) / 2
+                    y: Settings.vertical ? (parent.height - height) / 2
+                       : Settings.atBottom ? parent.height - barOffset - height : barOffset
                     radius: Settings.r(24)
                     color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
                     border.width: 1
@@ -258,8 +260,8 @@ Scope {
                     // Вся панель принимает модули с бара: что бросили сюда, уходит на склад
                     Binding {
                         target: Settings
-                        property: "barCardHeight"
-                        value: card.height
+                        property: "barCardRect"
+                        value: Qt.rect(card.x, card.y, card.width, card.height)
                         when: win.isFocused
                     }
                     Rectangle {
@@ -392,9 +394,12 @@ Scope {
             // Модуль под курсором, пока его тащат из панели
             Rectangle {
                 visible: root.addKey !== "" && win.isFocused
-                x: root.addPos.x - width / 2
-                // У нижнего бара ярлык над курсором, чтобы не уезжал за край экрана
-                y: Settings.atBottom ? root.addPos.y - 12 - height : root.addPos.y + 12
+                // Ярлык со стороны середины экрана от курсора, чтобы не закрывать место вставки.
+                // Возвращаясь на склад, он встаёт по центру своей плитки
+                x: root.returning || !Settings.vertical ? root.addPos.x - width / 2
+                   : Settings.atRight ? root.addPos.x - 12 - width : root.addPos.x + 12
+                y: root.returning || Settings.vertical ? root.addPos.y - height / 2
+                   : Settings.atBottom ? root.addPos.y - 12 - height : root.addPos.y + 12
                 Behavior on x { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 Behavior on y { enabled: root.returning; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 width: ghostText.implicitWidth + 24
@@ -483,7 +488,7 @@ Scope {
                                             if (!moved) {
                                                 returnTimer.stop()
                                                 root.returning = false
-                                                root.addOrigin = mc.mapToItem(null, mc.width / 2, mc.height / 2 + (Settings.atBottom ? 28 : -28))
+                                                root.addOrigin = mc.mapToItem(null, mc.width / 2, mc.height / 2)
                                             }
                                             moved = true
                                             const p = mapToItem(null, mouse.x, mouse.y)

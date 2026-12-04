@@ -134,6 +134,9 @@ Singleton {
     }
 
     readonly property string netSpeedText: "↓ " + formatSpeed(netDown) + "  ↑ " + formatSpeed(netUp)
+    // Для бокового бара: две короткие строки, единицы одной буквой (k, M, G в секунду)
+    function shortSpeed(bytesPerSec) { return formatSpeed(bytesPerSec).replace(" kB/s", "k").replace(" MB/s", "M").replace(" GB/s", "G") }
+    readonly property string netSpeedShort: "↓" + shortSpeed(netDown) + "\n↑" + shortSpeed(netUp)
 
     function parseNetSpeed(text) {
         const p = text.trim().split(/\s+/)

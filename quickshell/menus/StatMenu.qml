@@ -15,10 +15,10 @@ Scope {
     property bool shown: false
     property string kind: "cpu"       // "cpu" или "ram"
     property string monitor: ""
-    property real anchorX: 100000
+    property real anchorAt: 100000
     // Элемент бара, из которого растёт карточка (см. MorphCard.qml)
-    property real sourceX: 0
-    property real sourceWidth: 0
+    property real sourceStart: 0
+    property real sourceLength: 0
 
     function toggle(statKind, monitorName, centerX, srcX, srcWidth) {
         if (shown && monitor === monitorName && kind === statKind) {
@@ -27,9 +27,9 @@ Scope {
         }
         kind = statKind
         monitor = monitorName
-        if (centerX !== undefined) anchorX = centerX
-        sourceX = srcX ?? 0
-        sourceWidth = srcWidth ?? 0
+        if (centerX !== undefined) anchorAt = centerX
+        sourceStart = srcX ?? 0
+        sourceLength = srcWidth ?? 0
         shown = true
     }
 
@@ -108,9 +108,9 @@ Scope {
                 // Сама карточка рисуется только на целевом мониторе
                 visible: win.isTarget
                 shown: root.shown
-                anchorX: root.anchorX
-                sourceX: root.sourceX
-                sourceWidth: root.sourceWidth
+                anchorAt: root.anchorAt
+                sourceStart: root.sourceStart
+                sourceLength: root.sourceLength
                 openWidth: 440
                 openHeight: content.implicitHeight + 40
 

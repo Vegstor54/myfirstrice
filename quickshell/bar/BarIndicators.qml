@@ -20,24 +20,24 @@ Rectangle {
         return menu !== null && menu.shown && menu.tab === tabId && menu.monitor === screenName
     }
 
-    // Открывает меню под значком: передаёт его центр по горизонтали в координатах экрана
+    // Открывает меню у значка: передаёт его центр вдоль бара в координатах экрана
     function openMenu(tabId, button) {
-        const x = button.mapToItem(null, button.width / 2, 0).x
+        const at = Settings.barSpan(button).center
         // Карточка вырастает из всей «таблетки» группы
-        const left = group.mapToItem(null, 0, 0).x
-        const right = group.mapToItem(null, group.width, 0).x
+        const span = Settings.barSpan(group)
         // Меню покажет вкладки только этой группы значков
-        menu?.toggle(tabId, screenName, x, modules, left, right - left)
+        menu?.toggle(tabId, screenName, at, modules, span.start, span.length)
     }
 
-    height: Settings.barHeight - 8
-    width: row.implicitWidth + 4
-    radius: Settings.barRounded ? height / 2 : 0
+    height: Settings.vertical ? row.implicitHeight + 4 : Settings.barHeight - 8
+    width: Settings.vertical ? Settings.barThickness - 6 : row.implicitWidth + 4
+    radius: Settings.barRounded ? Math.min(width, height) / 2 : 0
     color: Qt.alpha(Colors.text, 0.10)
 
-    Row {
+    Grid {
         id: row
         anchors.centerIn: parent
+        columns: Settings.vertical ? 1 : 100
         spacing: 2
 
         // Сеть:  — wifi,  — проводное подключение; без сети значок тусклый
@@ -45,8 +45,9 @@ Rectangle {
             id: netBtn
             visible: group.has("network")
             glyph: Settings.netStyle === "speed" ? "" : (SysState.net === "ethernet" ? "" : "")
-            label: Settings.netStyle !== "icon" ? SysState.netSpeedText : ""
-            labelSample: Settings.netStyle !== "icon" ? "↓ 888 kB/s  ↑ 888 kB/s" : ""
+            label: Settings.netStyle === "icon" ? ""
+                 : Settings.vertical ? SysState.netSpeedShort : SysState.netSpeedText
+            labelSample: Settings.netStyle !== "icon" && !Settings.vertical ? "↓ 888 kB/s  ↑ 888 kB/s" : ""
             dim: SysState.net === "none" ? 0.35 : 1
             active: group.isActive("network")
             onClicked: group.openMenu("network", netBtn)
