@@ -65,10 +65,3 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
-
--- Окно бара растягивается в режиме редактирования: без анимации, иначе при смене размера виден растянутый кадр
-hl.layer_rule({
-    name    = "no-anim-bar",
-    match   = { namespace = "^rice-bar$" },
-    no_anim = true,
-})

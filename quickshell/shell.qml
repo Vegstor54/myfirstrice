@@ -31,8 +31,6 @@ ShellRoot {
             id: win
             required property var modelData
             screen: modelData
-            // По этому имени hypr/conf/rules.lua отключает бару анимацию слоя
-            WlrLayershell.namespace: "rice-bar"
 
             // Монитор Hyprland, на котором этот бар: по нему определяется активный воркспейс
             readonly property var monitor: Hyprland.monitorFor(modelData)
@@ -43,9 +41,10 @@ ShellRoot {
             // Раньше отступы были полями самого окна и после перезапуска не всегда обновлялись под сохранённую форму:
             // бар оставался «плавающим» даже в прямом режиме. Свойства прямоугольника обновляются всегда.
             anchors { top: true; left: true; right: true }
-            // В режиме редактирования окно растягивается на весь экран, чтобы перетаскиваемый элемент
-            // было видно где угодно. Место под окна и область кликов остаются размером с бар
-            implicitHeight: Settings.barEditing ? modelData.height : Settings.barHeight + Settings.barTop
+            // Окно всегда высотой с экран, чтобы перетаскиваемый элемент было видно где угодно. Размер не меняется:
+            // при изменении высоты на входе в режим редактирования мелькал растянутый кадр.
+            // Место под окна (exclusiveZone) и область кликов (mask) остаются размером с бар
+            implicitHeight: modelData.height
             exclusiveZone: Settings.barHeight + Settings.barTop
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
