@@ -31,6 +31,8 @@ ShellRoot {
             id: win
             required property var modelData
             screen: modelData
+            // По этому имени hypr/conf/rules.lua отключает бару анимацию слоя
+            WlrLayershell.namespace: "rice-bar"
 
             // Монитор Hyprland, на котором этот бар: по нему определяется активный воркспейс
             readonly property var monitor: Hyprland.monitorFor(modelData)
