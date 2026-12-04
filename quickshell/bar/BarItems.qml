@@ -123,19 +123,33 @@ Item {
     // становилась больше ширины бара, зоны начинали пересекаться (особенно это
     // было заметно в режиме островов). Уменьшаем все элементы одинаково, чтобы
     // даже перегруженная раскладка оставалась неперекрывающейся.
+    // Поля острова вокруг зоны: до первого элемента и после последнего (без учёта сжатия).
+    // Центр по умолчанию — часы, у них уже есть свои поля, поэтому отступ там меньше
+    function padStart(zone, items) { return zone === "center" ? 4 : edgeOf(items[0]) }
+    function padEnd(zone, items) { return zone === "center" ? 4 : edgeOf(items[items.length - 1]) }
+    // Сколько кроме обычного gap нужно между соседними зонами: у островов — поля обоих островов,
+    // иначе они наезжают друг на друга
+    function islandRoom(zoneA, a, zoneB, b) { return islands ? padEnd(zoneA, a) + padStart(zoneB, b) : 0 }
+
     readonly property real layoutScale: {
         // required сжимается вместе с элементами, gaps остаются как есть
         let required = 0
         let gaps = 0
+        const occupied = []
         for (const z of zones) {
             const visible = layout[z].filter(isVisible)
+            if (visible.length === 0) continue
+            occupied.push({ zone: z, items: visible })
             for (const k of visible) required += naturalLengthOf(k)
-            if (visible.length > 1) gaps += gap * (visible.length - 1)
+            gaps += gap * (visible.length - 1)
         }
-        // Оставляем небольшой зазор и между соседними зонами. Эти зазоры
-        // используются ниже при ограничении центральной зоны.
-        const occupied = zones.filter(z => layout[z].some(isVisible))
-        if (occupied.length > 1) gaps += gap * (occupied.length - 1)
+        // Зазоры между соседними зонами: они же используются ниже при ограничении центральной зоны
+        for (let i = 1; i < occupied.length; i++) {
+            const a = occupied[i - 1], b = occupied[i]
+            gaps += gap
+            required += islandRoom(a.zone, a.items, b.zone, b.items)
+        }
+        // Отступы от концов бара
         if (layout.left.some(isVisible)) required += edgeOf(layout.left.find(isVisible))
         if (layout.right.some(isVisible)) {
             const right = layout.right.filter(isVisible)
@@ -157,13 +171,9 @@ Item {
     function zoneSpan(zone) {
         const items = layout[zone].filter(isVisible)
         if (items.length === 0) return null
-        const first = items[0]
         const last = items[items.length - 1]
-        // Центр по умолчанию — часы, у них уже есть свои поля, поэтому отступ острова меньше
-        const padL = (zone === "center" ? 4 : edgeOf(first)) * layoutScale
-        const padR = (zone === "center" ? 4 : edgeOf(last)) * layoutScale
-        const x0 = layoutPos(first) - padL
-        const x1 = layoutPos(last) + lengthOf(last) + padR
+        const x0 = layoutPos(items[0]) - padStart(zone, items) * layoutScale
+        const x1 = layoutPos(last) + lengthOf(last) + padEnd(zone, items) * layoutScale
         return { pos: x0, len: x1 - x0 }
     }
 
@@ -205,11 +215,13 @@ Item {
         const leftEnd = left.length > 0
             ? edgeOf(left[0]) * layoutScale + left.reduce((n, k) => n + lengthOf(k), 0)
                 + gap * Math.max(0, left.length - 1) + gap
+                + islandRoom("left", left, "center", center) * layoutScale
             : 0
         const rightStart = right.length > 0
             ? barLength - edgeOf(right[right.length - 1]) * layoutScale
                 - right.reduce((n, k) => n + lengthOf(k), 0)
                 - gap * Math.max(0, right.length - 1) - gap
+                - islandRoom("center", center, "right", right) * layoutScale
             : barLength
         let x = Math.max(leftEnd, Math.min((barLength - total) / 2, rightStart - total))
         for (let j = 0; j < i; j++) x += lengthOf(center[j]) + gap

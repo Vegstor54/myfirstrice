@@ -28,14 +28,17 @@ Item {
     scale: host.layoutScale * (host.mergeTarget === key ? 1.15 : dragging && host.mergeTarget !== "" ? 0.85 : 1)
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
+    // Сжатый элемент (масштаб от левого верхнего угла) сдвигается, чтобы остаться по центру толщины бара
+    readonly property real centering: (host.vertical ? width : height) * (1 - host.layoutScale) / 2
+
     // Остальные элементы плавно сдвигаются; сам перетаскиваемый идёт строго за мышью
-    x: host.vertical ? (dragging ? host.dragCross : 0) : (dragging ? host.dragPos : host.layoutPos(key))
+    x: host.vertical ? centering + (dragging ? host.dragCross : 0) : (dragging ? host.dragPos : host.layoutPos(key))
     Behavior on x {
         enabled: !slot.dragging
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
 
-    y: host.vertical ? (dragging ? host.dragPos : host.layoutPos(key)) : (dragging ? host.dragCross : 0)
+    y: host.vertical ? (dragging ? host.dragPos : host.layoutPos(key)) : centering + (dragging ? host.dragCross : 0)
     Behavior on y {
         enabled: !slot.dragging
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
