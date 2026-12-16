@@ -186,6 +186,51 @@ Flickable {
             font.pixelSize: 13
         }
 
+        // Только в стиле «Рамка»: толщина рамки на остальных трёх сторонах экрана
+        Text {
+            visible: Settings.blob
+            text: "Толщина рамки"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 14
+            font.bold: true
+        }
+
+        RowLayout {
+            visible: Settings.blob
+            Layout.fillWidth: true
+            spacing: 8
+
+            Repeater {
+                model: [
+                    { px: 0,  label: "Нет" },
+                    { px: 4,  label: "Тонкая" },
+                    { px: 8,  label: "Средняя" },
+                    { px: 14, label: "Толстая" }
+                ]
+
+                BarChip {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    label: modelData.label
+                    selected: Settings.blobBorder === modelData.px
+                    onClicked: Settings.blobBorder = modelData.px
+                }
+            }
+        }
+
+        Text {
+            visible: Settings.blob
+            Layout.fillWidth: true
+            text: "Рамка вокруг экрана с трёх сторон без бара. Окна приложений не заезжают под неё. «Нет»: остаются только бар и скруглённые углы."
+            wrapMode: Text.WordWrap
+            color: Colors.text
+            opacity: 0.7
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 13
+        }
+
         Text {
             text: "Размер бара"
             color: Colors.text

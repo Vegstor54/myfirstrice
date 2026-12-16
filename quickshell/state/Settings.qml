@@ -36,6 +36,7 @@ Singleton {
     property alias clockDate: adapter.clockDate
     property alias clockCustom: adapter.clockCustom
     property alias mediaSource: adapter.mediaSource
+    property alias blobBorder: adapter.blobBorder
 
     // Формат часов в баре (Qt.formatDateTime): свой, если задан, иначе из настроек часов
     readonly property string clockFormat: {
@@ -74,6 +75,8 @@ Singleton {
     readonly property int barThickness: vertical ? barHeight + 10 : barHeight
     // Толщина стороны рамки в стиле «рамка»: бар и поровну отступа с двух сторон («К краям экрана» отступов не даёт)
     readonly property int blobStrip: barThickness + 2 * barGap
+    // Толщина рамки на стороне edge: на стороне бара полоса бара, на остальных blobBorder
+    function blobInset(side) { return barPosition === side ? blobStrip : blobBorder }
     // Насколько панель меню не доходит до углов экрана вдоль бара: ближе рамка и панель сливаются в узкую щель
     readonly property int blobMargin: 40
 
@@ -217,6 +220,8 @@ Singleton {
             property string clockCustom: ""
             // Источник трека для бара и плеера: пусто — «авто», иначе приложение (desktopEntry или имя плеера, см. media/MediaState.qml)
             property string mediaSource: ""
+            // Стиль бара «рамка»: толщина рамки на трёх остальных сторонах экрана, пиксели (0 — только бар и скруглённые углы)
+            property int blobBorder: 8
         }
     }
 }

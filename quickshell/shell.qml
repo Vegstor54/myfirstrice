@@ -15,6 +15,12 @@ ShellRoot {
     // Выбор источника трека (правый клик на треке в баре); без модуля Mpris не загрузится, остальное работает
     LazyLoader { id: mediaMenuLoader; active: true; source: "menus/MediaMenu.qml" }
 
+    // Стиль «рамка»: резерв места под рамку по трём сторонам без бара (сам бар резервирует свою)
+    BlobSide { side: "left" }
+    BlobSide { side: "right" }
+    BlobSide { side: "top" }
+    BlobSide { side: "bottom" }
+
     // Всплывающие карточки уведомлений (сам сервер уведомлений: NotificationState.qml)
     NotificationPopups {}
 
@@ -96,10 +102,10 @@ ShellRoot {
                 }
 
                 edge: Settings.barPosition
-                insetTop: edge === "top" ? Settings.blobStrip : 0
-                insetBottom: edge === "bottom" ? Settings.blobStrip : 0
-                insetLeft: edge === "left" ? Settings.blobStrip : 0
-                insetRight: edge === "right" ? Settings.blobStrip : 0
+                insetTop: Settings.blobInset("top")
+                insetBottom: Settings.blobInset("bottom")
+                insetLeft: Settings.blobInset("left")
+                insetRight: Settings.blobInset("right")
                 // Скругление бара задаёт углы рамки, скругление интерфейса — углы панели
                 innerRadius: Settings.barRounded ? 24 : 0
                 panelRadius: Settings.r(24)
