@@ -50,3 +50,4 @@ SegmentBar bar/SegmentBar.qml
 StatSettingsTab panel/StatSettingsTab.qml
 NetSettingsTab panel/NetSettingsTab.qml
 singleton KeyboardState state/KeyboardState.qml
+BlobFrame blob/BlobFrame.qml
