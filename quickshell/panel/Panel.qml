@@ -15,6 +15,20 @@ Scope {
     property string anchorMonitor: ""
     property int menuIndex: 0
 
+    // Панель растёт из бара под кнопкой, которую нажали (как остальные меню у бара): где вдоль бара её центр
+    // и из какого элемента она растёт (sourceLength 0: из «таблетки» напротив своего места, если открыли клавишами)
+    property real anchorAt: 0
+    property real sourceStart: 0
+    property real sourceLength: 0
+    // Для рамки в окне бара (shell.qml): монитор, размеры и прогресс раскрытия, как у других меню
+    readonly property string monitor: anchorMonitor
+    // Страница «Дисплеи» шире и выше остальных: на ней превью и список мониторов
+    readonly property real cardHeight: activeTab === "displays" ? 680 : 544
+    readonly property real cardWidth: motion.shownWidth
+    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight; targetWidth: root.activeTab === "displays" ? 560 : 384 }
+    readonly property real progress: motion.progress
+    readonly property real shownHeight: motion.shownHeight
+
     // Пока true, панель нельзя закрыть и нельзя уйти со страницы: страница «Дисплеи» ждёт ответа
     // «Оставить / Откатить» на применённую раскладку. Любая попытка закрыть даёт closeBlocked().
     property bool closeLocked: false
@@ -137,50 +151,49 @@ Scope {
         root.activeTab = parent
     }
 
+    // Открывает страницу page под элементом бара или закрывает, если она уже открыта. page "menu" — главное меню:
+    // его кнопка закрывает панель с любой страницы. center, start, length — где элемент вдоль бара (Settings.barSpan);
+    // из клавиш их нет (undefined), тогда карточка стоит у края (anchorAt) или по центру
+    function toggleAt(page, monitorName, anchor, start, length) {
+        if (root.shown && root.closeLocked) {
+            root.closeBlocked()
+            return
+        }
+        if (root.shown && (page === "menu" || root.activeTab === page)) {
+            root.shown = false
+            return
+        }
+        root.anchorMonitor = monitorName
+        root.anchorAt = anchor
+        root.sourceStart = start ?? 0
+        root.sourceLength = length ?? 0
+        root.activeTab = page
+        root.menuIndex = 0
+        root.shown = true
+    }
+
+    // Ширина экрана монитора: чтобы поставить карточку по центру, когда открыли клавишами
+    function screenWidth(name) { return Quickshell.screens.find(s => s.name === name)?.width ?? 1280 }
+
     IpcHandler {
         target: "panel"
 
-        // SUPER+S: главное меню панели
+        // SUPER+S: главное меню панели (у логотипа слева)
         function toggle(): void {
-            if (root.shown) {
-                root.close()
-                return
-            }
-            root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
-            root.activeTab = "menu"
-            root.menuIndex = 0
-            root.shown = true
+            const m = Hyprland.focusedMonitor?.name ?? ""
+            root.toggleAt("menu", m, 0)
         }
 
-        // Кнопка выхода в баре: сразу страница System (или закрыть, если она уже открыта)
+        // Кнопка выхода в баре: сразу страница System (или закрыть, если она уже открыта); у правого края
         function system(): void {
-            if (root.shown && root.closeLocked) {
-                root.closeBlocked()
-                return
-            }
-            if (root.shown && root.activeTab === "system") {
-                root.shown = false
-                return
-            }
-            if (!root.shown) root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
-            root.activeTab = "system"
-            root.menuIndex = 0
-            root.shown = true
+            const m = Hyprland.focusedMonitor?.name ?? ""
+            root.toggleAt("system", m, 100000)
         }
 
-        // SUPER+Space: сразу страница Apps (или закрыть, если она уже открыта)
+        // SUPER+Space: сразу страница Apps (или закрыть, если она уже открыта); по центру
         function launcher(): void {
-            if (root.shown && root.closeLocked) {
-                root.closeBlocked()
-                return
-            }
-            if (root.shown && root.activeTab === "apps") {
-                root.shown = false
-                return
-            }
-            if (!root.shown) root.anchorMonitor = Hyprland.focusedMonitor?.name ?? ""
-            root.activeTab = "apps"
-            root.shown = true
+            const m = Hyprland.focusedMonitor?.name ?? ""
+            root.toggleAt("apps", m, root.screenWidth(m) / 2)
         }
     }
 
@@ -194,7 +207,7 @@ Scope {
 
             readonly property bool isFocused: root.anchorMonitor === modelData.name
 
-            visible: root.shown || fade.running
+            visible: root.shown || fade.running || card.active
             anchors { top: true; bottom: true; left: true; right: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
@@ -259,19 +272,18 @@ Scope {
                 }
             }
 
-            Rectangle {
+            // Панель растёт из бара под кнопкой (MorphCard); в стиле бара «рамка» её форму рисует рамка в окне бара
+            MorphCard {
                 id: card
                 visible: win.isFocused
-                anchors.centerIn: parent
-                // Страница «Дисплеи» шире и выше остальных: на ней превью и список мониторов
-                width: root.activeTab === "displays" ? 560 : 384
-                height: root.activeTab === "displays" ? 680 : 544
-                radius: Settings.r(24)
-                color: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.92)
-                border.width: 1
-                border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
-                opacity: root.shown ? 1 : 0
-                scale: root.shown ? 1 : 0.95
+                shown: root.shown
+                anchorAt: root.anchorAt
+                sourceStart: root.sourceStart
+                sourceLength: root.sourceLength
+                blob: Settings.blob
+                externalProgress: root.progress
+                openWidth: root.cardWidth
+                openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
                 Keys.onEscapePressed: root.close()
                 Keys.onPressed: event => {
@@ -288,13 +300,6 @@ Scope {
                         event.accepted = true
                     }
                 }
-
-                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on scale   { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on width   { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                Behavior on height  { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-
-                MouseArea { anchors.fill: parent }
 
                 ColumnLayout {
                     anchors.fill: parent

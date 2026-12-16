@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import QtQuick
 
 ShellRoot {
-    Panel {}
+    Panel { id: mainPanel }
 
     // Режим редактирования бара: экран с обоями поверх окон и панель убранных модулей
     BarEditMode {}
@@ -99,7 +99,7 @@ ShellRoot {
                 visible: Settings.blob
                 // Меню, которое сейчас раскрыто на этом мониторе: из него и растёт панель
                 readonly property var menu: {
-                    for (const m of [quickMenu, clockMenuScope, statMenuScope, mediaMenuLoader.item])
+                    for (const m of [quickMenu, clockMenuScope, statMenuScope, mediaMenuLoader.item, mainPanel])
                         if (m && m.monitor === win.modelData.name && m.progress > 0) return m
                     return null
                 }
@@ -148,6 +148,7 @@ ShellRoot {
                     clockMenu: clockMenuScope
                     statMenu: statMenuScope
                     mediaMenu: mediaMenuLoader.item
+                    panelMenu: mainPanel
                     screenName: win.modelData.name
                     screenWidth: win.modelData.width
                     screenHeight: win.modelData.height

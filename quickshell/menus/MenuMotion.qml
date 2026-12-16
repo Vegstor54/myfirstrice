@@ -8,12 +8,20 @@ QtObject {
     property bool shown: false
     // Высота, к которой стремится карточка
     property real targetHeight: 0
+    // Ширина, если она у меню меняется (страницы панели разной ширины); иначе не нужна
+    property real targetWidth: 0
 
     // 0 — закрыто, 1 — открыто (в отскоке чуть больше)
     property real progress: 0
     // Высота со сглаживанием: смена вкладки или состава меню не дёргает форму
     property real shownHeight: targetHeight
     Behavior on shownHeight {
+        enabled: motion.progress === 1
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+    }
+
+    property real shownWidth: targetWidth
+    Behavior on shownWidth {
         enabled: motion.progress === 1
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
