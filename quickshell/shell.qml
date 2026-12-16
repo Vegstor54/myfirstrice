@@ -46,6 +46,39 @@ ShellRoot {
             readonly property int activeWorkspaceId:
                 monitor?.activeWorkspace?.id ?? Hyprland.focusedWorkspace?.id ?? -1
 
+            // На этом мониторе открыто полноэкранное окно (именно «fullscreen», не «maximize»): бар прячем сами,
+            // а не полагаемся на Hyprland: у второго монитора он оставался виден поверх окна
+            property bool fullscreenCovered: false
+            function updateFullscreen() {
+                const tops = monitor?.activeWorkspace?.toplevels?.values ?? []
+                fullscreenCovered = tops.some(t => (t.lastIpcObject?.fullscreen ?? 0) === 2)
+            }
+            Connections {
+                target: Hyprland
+                function onRawEvent(event) {
+                    if (["fullscreen", "workspace", "workspacev2", "focusedmon", "focusedmonv2",
+                         "movewindow", "movewindowv2", "closewindow"].indexOf(event.name) >= 0) {
+                        Hyprland.refreshToplevels()
+                        Hyprland.refreshWorkspaces()
+                    }
+                }
+                function onFocusedWorkspaceChanged() { win.updateFullscreen() }
+            }
+            Connections {
+                target: win.monitor?.activeWorkspace?.toplevels ?? null
+                function onValuesChanged() { win.updateFullscreen() }
+            }
+            Connections {
+                target: win.monitor
+                function onActiveWorkspaceChanged() { win.updateFullscreen() }
+            }
+            Timer {
+                // lastIpcObject окон обновляется после refreshToplevels, а не вместе с событием
+                interval: 150; running: true; repeat: true
+                onTriggered: win.updateFullscreen()
+            }
+            visible: Settings.barEditing || !fullscreenCovered
+
             // Окно всегда во всю длину края без отступов, а отступы бара делает его прямоугольник внутри.
             // Раньше отступы были полями самого окна и после перезапуска не всегда обновлялись под сохранённую форму:
             // бар оставался «плавающим» даже в прямом режиме. Свойства прямоугольника обновляются всегда.
