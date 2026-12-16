@@ -7,8 +7,9 @@ import QtQuick.Layouts
 import ".."
 import "../media"
 
-// Выбор источника для модуля «Трек» в баре и плеера в меню часов: «Авто» или конкретное приложение
-// (Spotify, браузер, mpv...). Растёт из бара по правому клику на трек, закрывается кликом вне меню или Esc.
+// Окно модуля «Трек»: сверху плеер (обложка, название, время и перемотка, кнопки), ниже выбор источника
+// для бара и плеера в меню часов: «Авто» или конкретное приложение (Spotify, браузер, mpv...).
+// Растёт из бара по клику на трек, закрывается кликом вне меню или Esc.
 // Грузится через LazyLoader (shell.qml): без модуля Mpris ломается только оно.
 Scope {
     id: root
@@ -40,11 +41,12 @@ Scope {
         }
     }
 
-    // Строки: «Авто» и по строке на каждый плеер
+    // Плеер сверху, потом заголовок и строки источников: «Авто» и по строке на каждый плеер (больше четырёх прокручиваются)
+    readonly property int playerHeight: 240
     readonly property int rowHeight: 56
-    readonly property int visibleRows: Math.min(6, MediaState.list.length + 1)
+    readonly property int visibleRows: Math.min(4, MediaState.list.length + 1)
     readonly property real cardWidth: 380
-    readonly property real cardHeight: 32 + 40 + visibleRows * rowHeight + (visibleRows - 1) * 6 + 24
+    readonly property real cardHeight: 32 + playerHeight + 10 + 22 + 10 + visibleRows * rowHeight + (visibleRows - 1) * 6
 
     // Прогресс раскрытия и высота со сглаживанием: их читает и окно бара в стиле «рамка» (см. MenuMotion.qml)
     MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight }
@@ -112,8 +114,17 @@ Scope {
                     anchors.margins: 16
                     spacing: 10
 
+                    // Плеер: тот же, что в меню часов (MediaPlayer.qml), только с маленькой обложкой
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.playerHeight
+                        active: win.isTarget && root.shown
+                        source: "MediaPlayer.qml"
+                        onLoaded: item.coverSize = 96
+                    }
+
                     Text {
-                        text: "Источник трека"
+                        text: "Источник"
                         color: Colors.text
                         font.family: Settings.uiFontFamily
                         font.pixelSize: 15

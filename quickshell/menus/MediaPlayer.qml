@@ -12,6 +12,9 @@ ColumnLayout {
     id: root
     spacing: 8
 
+    // Сторона обложки: в меню часов крупная, в меню источника компактная
+    property int coverSize: 200
+
     // Текущий плеер: тот же, что в баре (выбор источника: MediaMenu.qml)
     readonly property var player: MediaState.active
     readonly property bool playing: player !== null && player.isPlaying
@@ -36,8 +39,8 @@ ColumnLayout {
     // Обложка со скруглением
     Item {
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 200
-        Layout.preferredHeight: 200
+        Layout.preferredWidth: root.coverSize
+        Layout.preferredHeight: root.coverSize
 
         Rectangle {
             anchors.fill: parent

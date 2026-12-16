@@ -3,7 +3,8 @@ import ".."
 import "../media"
 
 // Модуль бара «Трек»: название играющего трека (MPRIS: Spotify, браузеры, mpv с mpv-mpris, VLC...).
-// Клик ставит на паузу или продолжает, средняя кнопка — следующий трек, правая открывает выбор источника (MediaMenu.qml).
+// Клик открывает окно с плеером (время, кнопки) и выбором источника (MediaMenu.qml), правая кнопка ставит на паузу
+// или продолжает, средняя — следующий трек.
 // Грузится через Loader и в qmldir не регистрируется: если в этой сборке Quickshell нет
 // модуля Quickshell.Services.Mpris, ломается только он, а не весь бар.
 Rectangle {
@@ -68,7 +69,7 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onClicked: ev => {
-            if (ev.button === Qt.RightButton) {
+            if (ev.button === Qt.LeftButton) {
                 const span = Settings.barSpan(pill)
                 pill.menu?.toggle(pill.screenName, span.center, span.start, span.length)
                 return
