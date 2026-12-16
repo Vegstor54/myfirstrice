@@ -35,6 +35,7 @@ Singleton {
     property alias clock24: adapter.clock24
     property alias clockDate: adapter.clockDate
     property alias clockCustom: adapter.clockCustom
+    property alias mediaSource: adapter.mediaSource
 
     // Формат часов в баре (Qt.formatDateTime): свой, если задан, иначе из настроек часов
     readonly property string clockFormat: {
@@ -214,6 +215,8 @@ Singleton {
             property bool clock24: true
             property string clockDate: "none"
             property string clockCustom: ""
+            // Источник трека для бара и плеера: пусто — «авто», иначе приложение (desktopEntry или имя плеера, см. media/MediaState.qml)
+            property string mediaSource: ""
         }
     }
 }

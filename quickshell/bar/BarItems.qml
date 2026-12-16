@@ -16,6 +16,7 @@ Item {
     property var menu: null
     property var clockMenu: null
     property var statMenu: null
+    property var mediaMenu: null
     property string screenName: ""
     property int screenWidth: 0
     property int screenHeight: 0
@@ -736,6 +737,9 @@ Item {
         Loader {
             id: mediaLoader
             source: "BarMedia.qml"
+
+            Binding { target: mediaLoader.item; property: "menu"; value: root.mediaMenu; when: mediaLoader.item !== null }
+            Binding { target: mediaLoader.item; property: "screenName"; value: root.screenName; when: mediaLoader.item !== null }
         }
     }
 

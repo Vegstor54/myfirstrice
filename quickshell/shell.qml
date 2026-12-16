@@ -12,6 +12,9 @@ ShellRoot {
     // Выезжающее меню у бара: уведомления, интернет, звук (открывается из BarIndicators)
     QuickMenu { id: quickMenu }
 
+    // Выбор источника трека (правый клик на треке в баре); без модуля Mpris не загрузится, остальное работает
+    LazyLoader { id: mediaMenuLoader; active: true; source: "menus/MediaMenu.qml" }
+
     // Всплывающие карточки уведомлений (сам сервер уведомлений: NotificationState.qml)
     NotificationPopups {}
 
@@ -87,8 +90,8 @@ ShellRoot {
                 visible: Settings.blob
                 // Меню, которое сейчас раскрыто на этом мониторе: из него и растёт панель
                 readonly property var menu: {
-                    for (const m of [quickMenu, clockMenuScope, statMenuScope])
-                        if (m.monitor === win.modelData.name && m.progress > 0) return m
+                    for (const m of [quickMenu, clockMenuScope, statMenuScope, mediaMenuLoader.item])
+                        if (m && m.monitor === win.modelData.name && m.progress > 0) return m
                     return null
                 }
 
@@ -135,6 +138,7 @@ ShellRoot {
                     menu: quickMenu
                     clockMenu: clockMenuScope
                     statMenu: statMenuScope
+                    mediaMenu: mediaMenuLoader.item
                     screenName: win.modelData.name
                     screenWidth: win.modelData.width
                     screenHeight: win.modelData.height
