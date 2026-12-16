@@ -20,6 +20,10 @@ Rectangle {
 
     default property alias content: holder.data
 
+    // Карточка по центру экрана, без роста из бара: появляется плавным проявлением и лёгким увеличением.
+    // Так открывается главная панель во всех стилях бара, кроме «рамки»
+    property bool centered: false
+
     // Стиль бара «рамка»: форму рисует рамка в окне бара (BlobFrame), а карточка только держит содержимое в её видимой
     // части. Тогда «прогресс» один на всё меню (externalProgress: его крутит само меню), потому что по нему растёт и форма
     property bool blob: false
@@ -61,15 +65,17 @@ Rectangle {
         vertical ? Settings.blobInset("top") : Settings.blobInset("left"),
         vertical ? Settings.blobInset("bottom") : Settings.blobInset("right"), Settings.blobSnap)
 
-    x: blob ? blobRect.x : mix(pillX, openX, progress)
-    y: blob ? blobRect.y : mix(pillY, openY, progress)
-    width: blob ? blobRect.width : mix(pillWidth, openWidth, progress)
-    height: blob ? blobRect.height : mix(pillHeight, openHeight, progress)
-    radius: blob ? 0 : Math.max(0, mix(Settings.barRounded ? pillThickness / 2 : 0, Settings.r(24), clamp01(progress)))
+    x: centered ? (parent.width - width) / 2 : blob ? blobRect.x : mix(pillX, openX, progress)
+    y: centered ? (parent.height - height) / 2 : blob ? blobRect.y : mix(pillY, openY, progress)
+    width: centered ? openWidth : blob ? blobRect.width : mix(pillWidth, openWidth, progress)
+    height: centered ? openHeight : blob ? blobRect.height : mix(pillHeight, openHeight, progress)
+    radius: centered ? Settings.r(24)
+          : blob ? 0 : Math.max(0, mix(Settings.barRounded ? pillThickness / 2 : 0, Settings.r(24), clamp01(progress)))
 
     readonly property color pillColor: Colors[Settings.barColor] ?? Colors.primaryContainer
     readonly property real colorMix: clamp01(progress)
-    color: blob ? "transparent"
+    color: centered ? Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.92)
+         : blob ? "transparent"
          : Qt.rgba(mix(pillColor.r, Colors.surfaceContainer.r, colorMix),
                    mix(pillColor.g, Colors.surfaceContainer.g, colorMix),
                    mix(pillColor.b, Colors.surfaceContainer.b, colorMix),
@@ -77,8 +83,12 @@ Rectangle {
     border.width: blob ? 0 : 1
     border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
     // Только в самом начале и конце: чтобы «таблетка» не появлялась и не пропадала рывком
-    opacity: blob ? 1 : clamp01(progress / 0.15)
+    opacity: centered ? (shown ? 1 : 0) : blob ? 1 : clamp01(progress / 0.15)
+    scale: centered ? (shown ? 1 : 0.95) : 1
     clip: true
+
+    Behavior on opacity { enabled: card.centered; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on scale   { enabled: card.centered; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
     // Смена высоты уже открытого меню (другая вкладка) тоже плавная.
     // В стиле «рамка» её сглаживает само меню, чтобы форма и содержимое менялись вместе
@@ -109,10 +119,12 @@ Rectangle {
     Item {
         id: holder
         // Содержимое держится за ту сторону карточки, что у бара: карточка растёт от неё
-        x: Settings.atLeft ? 0 : Settings.atRight ? card.width - width : (card.width - width) / 2
-        y: Settings.atBottom ? card.height - height : card.vertical ? (card.height - height) / 2 : 0
+        x: card.centered || !(Settings.atLeft || Settings.atRight) ? (card.width - width) / 2
+           : Settings.atLeft ? 0 : card.width - width
+        y: card.centered ? (card.height - height) / 2
+           : Settings.atBottom ? card.height - height : card.vertical ? (card.height - height) / 2 : 0
         width: card.openWidth
         height: card.openHeight
-        opacity: card.clamp01((card.progress - 0.45) / 0.5)
+        opacity: card.centered ? 1 : card.clamp01((card.progress - 0.45) / 0.5)
     }
 }

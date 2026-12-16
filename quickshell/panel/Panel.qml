@@ -235,7 +235,8 @@ Scope {
                 id: dim
                 anchors.fill: parent
                 color: "black"
-                opacity: root.shown ? 0.3 : 0
+                // В стиле «рамка» без затемнения: рамка и панель и так отделены от окон
+                opacity: root.shown && !Settings.blob ? 0.3 : 0
                 focus: true
 
                 Keys.onEscapePressed: root.close()
@@ -272,7 +273,7 @@ Scope {
                 }
             }
 
-            // Панель растёт из бара под кнопкой (MorphCard); в стиле бара «рамка» её форму рисует рамка в окне бара
+            // Карточка панели (MorphCard): по центру экрана; в стиле бара «рамка» растёт из бара, форму рисует рамка в окне бара
             MorphCard {
                 id: card
                 visible: win.isFocused
@@ -280,6 +281,8 @@ Scope {
                 anchorAt: root.anchorAt
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
+                // Без рамки панель по центру экрана, как раньше; в стиле «рамка» растёт из бара под кнопкой
+                centered: !Settings.blob
                 blob: Settings.blob
                 externalProgress: root.progress
                 openWidth: root.cardWidth
