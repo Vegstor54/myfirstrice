@@ -20,8 +20,8 @@ ShaderEffect {
     property real anchorAt: -1
     property real sourceCenter: 0
     property real sourceLength: 0
-    // Минимальный отступ панели от углов экрана вдоль края
-    property real margin: 16
+    // Ближе стольких пикселей к боковой рамке панель прижимается к ней вплотную и сливается с ней
+    property real snap: 48
 
     // Толщина рамки с каждой стороны. На стороне, откуда растёт панель, это толщина бара
     property real insetLeft: 8
@@ -54,8 +54,9 @@ ShaderEffect {
     readonly property real strip: edge === "bottom" ? insetBottom : edge === "top" ? insetTop
                                 : edge === "left" ? insetLeft : insetRight
     // Видимая часть панели за внутренним краем рамки (для содержимого и области кликов)
+    readonly property bool sideways: edge === "left" || edge === "right"
     readonly property rect contentRect: BlobGeometry.visibleRect(edge, width, height, strip, anchorAt, sourceCenter,
-                                                                  sourceLength, panelWidth, panelHeight, progress, margin)
+        sourceLength, panelWidth, panelHeight, progress, sideways ? insetTop : insetLeft, sideways ? insetBottom : insetRight, snap)
 
     vertexShader: Qt.resolvedUrl("blob.vert.qsb")
     fragmentShader: Qt.resolvedUrl("blob.frag.qsb")

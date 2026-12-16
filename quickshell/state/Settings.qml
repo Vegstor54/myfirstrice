@@ -77,8 +77,8 @@ Singleton {
     readonly property int blobStrip: barThickness + 2 * barGap
     // Толщина рамки на стороне edge: на стороне бара полоса бара, на остальных blobBorder
     function blobInset(side) { return barPosition === side ? blobStrip : blobBorder }
-    // Насколько панель меню не доходит до углов экрана вдоль бара: ближе рамка и панель сливаются в узкую щель
-    readonly property int blobMargin: 40
+    // Ближе стольких пикселей к боковой рамке панель меню прижимается к ней вплотную и сливается с ней (иначе остаётся узкая щель)
+    readonly property int blobSnap: 48
 
     // Где стоит бар на экране screenWidth × screenHeight
     function barGeometry(screenWidth, screenHeight) {

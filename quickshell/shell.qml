@@ -121,7 +121,7 @@ ShellRoot {
                 anchorAt: menu ? menu.anchorAt : -1
                 sourceCenter: menu ? menu.sourceStart + menu.sourceLength / 2 : 0
                 sourceLength: menu ? menu.sourceLength : 0
-                margin: Settings.blobMargin
+                snap: Settings.blobSnap
             }
 
             Rectangle {

@@ -58,7 +58,8 @@ Rectangle {
     // Видимая часть панели в стиле «рамка»: те же числа, что у формы в BlobFrame
     readonly property rect blobRect: BlobGeometry.visibleRect(Settings.barPosition, parent.width, parent.height,
         Settings.blobStrip, anchorAt, sourceStart + sourceLength / 2, sourceLength, openWidth, openHeight, progress,
-        Settings.blobMargin)
+        vertical ? Settings.blobInset("top") : Settings.blobInset("left"),
+        vertical ? Settings.blobInset("bottom") : Settings.blobInset("right"), Settings.blobSnap)
 
     x: blob ? blobRect.x : mix(pillX, openX, progress)
     y: blob ? blobRect.y : mix(pillY, openY, progress)
