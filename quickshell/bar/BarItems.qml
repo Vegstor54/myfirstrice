@@ -16,6 +16,8 @@ Item {
     property var menu: null
     property var clockMenu: null
     property var statMenu: null
+    property var mediaMenu: null
+    property var panelMenu: null
     property string screenName: ""
     property int screenWidth: 0
     property int screenHeight: 0
@@ -641,6 +643,7 @@ Item {
         visible: Settings.showLogo
 
         Rectangle {
+            id: logoButton
             width: Settings.barHeight - 8
             height: width
             radius: Settings.barRounded ? width / 2 : 0
@@ -661,7 +664,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "panel", "toggle"])
+                onClicked: {
+                    const span = Settings.barSpan(logoButton)
+                    root.panelMenu?.toggleAt("menu", root.screenName, span.center, span.start, span.length)
+                }
             }
         }
     }
@@ -736,6 +742,9 @@ Item {
         Loader {
             id: mediaLoader
             source: "BarMedia.qml"
+
+            Binding { target: mediaLoader.item; property: "menu"; value: root.mediaMenu; when: mediaLoader.item !== null }
+            Binding { target: mediaLoader.item; property: "screenName"; value: root.screenName; when: mediaLoader.item !== null }
         }
     }
 
@@ -888,6 +897,7 @@ Item {
         visible: Settings.moduleOn("power")
 
         Rectangle {
+            id: powerButton
             width: Settings.barHeight - 8
             height: width
             radius: Settings.barRounded ? width / 2 : 0
@@ -907,7 +917,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Quickshell.execDetached(["quickshell", "ipc", "call", "panel", "system"])
+                onClicked: {
+                    const span = Settings.barSpan(powerButton)
+                    root.panelMenu?.toggleAt("system", root.screenName, span.center, span.start, span.length)
+                }
             }
         }
     }

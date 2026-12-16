@@ -21,6 +21,13 @@ Scope {
     property real sourceStart: 0
     property real sourceLength: 0
 
+    // Размер карточки и прогресс раскрытия (читает и окно бара в стиле «рамка», см. MenuMotion.qml)
+    readonly property real cardWidth: 700
+    readonly property real cardHeight: 400
+    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight }
+    readonly property real progress: motion.progress
+    readonly property real shownHeight: motion.shownHeight
+
     // Название часового пояса (Asia/Vladivostok), читается один раз
     property string timezone: ""
 
@@ -130,8 +137,10 @@ Scope {
                 anchorAt: root.anchorAt
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
-                openWidth: 700
-                openHeight: 400
+                blob: Settings.blob
+                externalProgress: root.progress
+                openWidth: root.cardWidth
+                openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
                 RowLayout {
                     anchors.fill: parent

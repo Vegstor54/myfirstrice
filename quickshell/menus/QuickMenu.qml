@@ -25,6 +25,17 @@ Scope {
     // Вкладки группы значков, по которой открыли меню; пусто — показывать все
     property var groupTabs: []
 
+    // Размер карточки. Высоту разные вкладки задают по-своему
+    readonly property real cardWidth: 400
+    readonly property real cardHeight: (tab === "sound" ? 520
+            : tab === "notifications" ? 440
+            : tab === "bluetooth" ? 400 : 260)
+            - (tabs.length > 1 ? 0 : 52)
+    // Прогресс раскрытия и высота со сглаживанием: их читает и окно бара в стиле «рамка» (см. MenuMotion.qml)
+    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight }
+    readonly property real progress: motion.progress
+    readonly property real shownHeight: motion.shownHeight
+
     // Вкладка Bluetooth показывается, только если установлен bluez и есть адаптер
     readonly property var tabs: [
         { id: "notifications", label: "Уведомления" },
@@ -107,11 +118,10 @@ Scope {
                 anchorAt: root.anchorAt
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
-                openWidth: 400
-                openHeight: (root.tab === "sound" ? 520
-                        : root.tab === "notifications" ? 440
-                        : root.tab === "bluetooth" ? 400 : 260)
-                        - (root.tabs.length > 1 ? 0 : 52)
+                blob: Settings.blob
+                externalProgress: root.progress
+                openWidth: root.cardWidth
+                openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
                 ColumnLayout {
                     anchors.fill: parent

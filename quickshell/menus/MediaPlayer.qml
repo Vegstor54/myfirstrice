@@ -1,8 +1,8 @@
-import Quickshell.Services.Mpris
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import ".."
+import "../media"
 
 // Плеер: обложка, название, исполнитель, шкала времени и кнопки. Работает с любым плеером,
 // который говорит по MPRIS (Spotify, браузеры, mpv, VLC и т.д.).
@@ -12,11 +12,11 @@ ColumnLayout {
     id: root
     spacing: 8
 
-    // Играющий плеер, иначе первый из списка
-    readonly property var player: {
-        const ps = Mpris.players.values
-        return ps.find(p => p.isPlaying) ?? ps[0] ?? null
-    }
+    // Сторона обложки: в меню часов крупная, в меню источника компактная
+    property int coverSize: 200
+
+    // Текущий плеер: тот же, что в баре (выбор источника: MediaMenu.qml)
+    readonly property var player: MediaState.active
     readonly property bool playing: player !== null && player.isPlaying
     readonly property real length: player !== null && player.lengthSupported ? player.length : 0
     readonly property real position: player !== null && player.positionSupported ? player.position : 0
@@ -39,8 +39,8 @@ ColumnLayout {
     // Обложка со скруглением
     Item {
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 200
-        Layout.preferredHeight: 200
+        Layout.preferredWidth: root.coverSize
+        Layout.preferredHeight: root.coverSize
 
         Rectangle {
             anchors.fill: parent

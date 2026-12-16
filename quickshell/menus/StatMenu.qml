@@ -20,6 +20,14 @@ Scope {
     property real sourceStart: 0
     property real sourceLength: 0
 
+    // Размер карточки и прогресс раскрытия (читает и окно бара в стиле «рамка», см. MenuMotion.qml).
+    // Высоту задаёт содержимое: его меряет окно целевого монитора
+    readonly property real cardWidth: 440
+    property real cardHeight: 300
+    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight }
+    readonly property real progress: motion.progress
+    readonly property real shownHeight: motion.shownHeight
+
     function toggle(statKind, monitorName, centerX, srcX, srcWidth) {
         if (shown && monitor === monitorName && kind === statKind) {
             shown = false
@@ -111,14 +119,23 @@ Scope {
                 anchorAt: root.anchorAt
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
-                openWidth: 440
-                openHeight: content.implicitHeight + 40
+                blob: Settings.blob
+                externalProgress: root.progress
+                openWidth: root.cardWidth
+                openHeight: Settings.blob ? root.shownHeight : root.cardHeight
+
+                Binding {
+                    target: root
+                    property: "cardHeight"
+                    value: content.implicitHeight + 40
+                    when: win.isTarget
+                }
 
                 ColumnLayout {
                     id: content
                     x: 20
                     y: 20
-                    width: card.openWidth - 40
+                    width: root.cardWidth - 40
                     spacing: 18
 
                     RowLayout {

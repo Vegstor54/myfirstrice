@@ -1,22 +1,27 @@
-import Quickshell.Services.Mpris
 import QtQuick
 import ".."
+import "../media"
 
 // Модуль бара «Трек»: название играющего трека (MPRIS: Spotify, браузеры, mpv с mpv-mpris, VLC...).
-// Клик ставит на паузу или продолжает, средняя кнопка — следующий трек.
+// Клик открывает окно с плеером (время, кнопки) и выбором источника (MediaMenu.qml), правая кнопка ставит на паузу
+// или продолжает, средняя — следующий трек.
 // Грузится через Loader и в qmldir не регистрируется: если в этой сборке Quickshell нет
 // модуля Quickshell.Services.Mpris, ломается только он, а не весь бар.
 Rectangle {
     id: pill
 
-    // Играющий плеер, иначе первый из списка (так же выбирает плеер MediaPlayer.qml)
-    readonly property var player: {
-        const ps = Mpris.players.values
-        return ps.find(p => p.isPlaying) ?? ps[0] ?? null
-    }
+    // Меню выбора источника и монитор этого бара (задаёт BarItems)
+    property var menu: null
+    property string screenName: ""
+
+    // Текущий плеер: его выбирает MediaState (так же, как в плеере меню часов)
+    readonly property var player: MediaState.active
     readonly property string title: player !== null ? (player.trackTitle || "") : ""
-    // Показывать модуль, только когда есть плеер с названием трека
-    readonly property bool shown: player !== null && title !== ""
+    // В «авто» модуль виден, только когда есть плеер с названием трека. Источник выбран вручную — виден всегда,
+    // иначе его нечем было бы сменить; если приложения нет, так и написано
+    readonly property bool shown: Settings.mediaSource !== "" || (player !== null && title !== "")
+    readonly property string label: title !== "" ? title
+        : MediaState.sourceMissing ? "Источник не запущен" : "Ничего не играет"
     readonly property bool playing: player !== null && player.isPlaying
 
     readonly property int maxTextWidth: 220
@@ -48,7 +53,7 @@ Rectangle {
             id: label
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, pill.maxTextWidth)
-            text: pill.title
+            text: pill.label
             elide: Text.ElideRight
             color: Colors.text
             opacity: pill.playing ? 1 : 0.6
@@ -62,8 +67,13 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onClicked: ev => {
+            if (ev.button === Qt.LeftButton) {
+                const span = Settings.barSpan(pill)
+                pill.menu?.toggle(pill.screenName, span.center, span.start, span.length)
+                return
+            }
             if (pill.player === null) return
             if (ev.button === Qt.MiddleButton) {
                 if (pill.player.canGoNext) pill.player.next()

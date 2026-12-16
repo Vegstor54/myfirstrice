@@ -35,6 +35,8 @@ Singleton {
     property alias clock24: adapter.clock24
     property alias clockDate: adapter.clockDate
     property alias clockCustom: adapter.clockCustom
+    property alias mediaSource: adapter.mediaSource
+    property alias blobBorder: adapter.blobBorder
 
     // Формат часов в баре (Qt.formatDateTime): свой, если задан, иначе из настроек часов
     readonly property string clockFormat: {
@@ -54,6 +56,9 @@ Singleton {
     readonly property int barSideMargin: 16
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
+    // Стиль «рамка»: сторона бара становится толстой стороной рамки экрана, а меню вырастают из неё одной формой
+    // (blob/BlobFrame.qml). Это один из вариантов стиля бара, поэтому с «Сплошной» и «Острова» не конфликтует
+    readonly property bool blob: barStyle === "frame"
     // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
     // (они прижимаются к кромке экрана, форма влияет только на скругление).
     readonly property bool attached: barAttached
@@ -68,6 +73,12 @@ Singleton {
     readonly property int barGap: attached ? 0 : 8
     // Толщина бара. Боковой шире: часы и значения в нём должны помещаться по ширине
     readonly property int barThickness: vertical ? barHeight + 10 : barHeight
+    // Толщина стороны рамки в стиле «рамка»: бар и поровну отступа с двух сторон («К краям экрана» отступов не даёт)
+    readonly property int blobStrip: barThickness + 2 * barGap
+    // Толщина рамки на стороне edge: на стороне бара полоса бара, на остальных blobBorder
+    function blobInset(side) { return barPosition === side ? blobStrip : blobBorder }
+    // Ближе стольких пикселей к боковой рамке панель меню прижимается к ней вплотную и сливается с ней (иначе остаётся узкая щель)
+    readonly property int blobSnap: 48
 
     // Где стоит бар на экране screenWidth × screenHeight
     function barGeometry(screenWidth, screenHeight) {
@@ -163,7 +174,8 @@ Singleton {
             property bool showLogo: true
             // Форма бара: true — скруглённый «таблеткой» с отступами, false — прямой и во всю ширину экрана
             property bool barRounded: true
-            // Стиль бара: "solid" — одна общая подложка, "islands" — отдельная «таблетка» на каждую зону
+            // Стиль бара: "solid" — одна общая подложка, "islands" — отдельная «таблетка» на каждую зону,
+            // "frame" — бар как сторона рамки экрана, из которой вырастают меню
             property string barStyle: "solid"
             // Сплошной бар прижат к краям экрана (без отступов), независимо от скругления элементов
             property bool barAttached: false
@@ -206,6 +218,10 @@ Singleton {
             property bool clock24: true
             property string clockDate: "none"
             property string clockCustom: ""
+            // Источник трека для бара и плеера: пусто — «авто», иначе приложение (desktopEntry или имя плеера, см. media/MediaState.qml)
+            property string mediaSource: ""
+            // Стиль бара «рамка»: толщина рамки на трёх остальных сторонах экрана, пиксели (0 — только бар и скруглённые углы)
+            property int blobBorder: 8
         }
     }
 }

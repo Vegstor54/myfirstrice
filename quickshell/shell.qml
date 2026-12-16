@@ -4,13 +4,22 @@ import Quickshell.Wayland
 import QtQuick
 
 ShellRoot {
-    Panel {}
+    Panel { id: mainPanel }
 
     // Режим редактирования бара: экран с обоями поверх окон и панель убранных модулей
     BarEditMode {}
 
     // Выезжающее меню у бара: уведомления, интернет, звук (открывается из BarIndicators)
     QuickMenu { id: quickMenu }
+
+    // Выбор источника трека (правый клик на треке в баре); без модуля Mpris не загрузится, остальное работает
+    LazyLoader { id: mediaMenuLoader; active: true; source: "menus/MediaMenu.qml" }
+
+    // Стиль «рамка»: резерв места под бар и рамку по всем четырём сторонам (окно бара само ничего не резервирует)
+    BlobSide { side: "left" }
+    BlobSide { side: "right" }
+    BlobSide { side: "top" }
+    BlobSide { side: "bottom" }
 
     // Всплывающие карточки уведомлений (сам сервер уведомлений: NotificationState.qml)
     NotificationPopups {}
@@ -37,6 +46,39 @@ ShellRoot {
             readonly property int activeWorkspaceId:
                 monitor?.activeWorkspace?.id ?? Hyprland.focusedWorkspace?.id ?? -1
 
+            // На этом мониторе открыто полноэкранное окно (именно «fullscreen», не «maximize»): бар прячем сами,
+            // а не полагаемся на Hyprland: у второго монитора он оставался виден поверх окна
+            property bool fullscreenCovered: false
+            function updateFullscreen() {
+                const tops = monitor?.activeWorkspace?.toplevels?.values ?? []
+                fullscreenCovered = tops.some(t => (t.lastIpcObject?.fullscreen ?? 0) === 2)
+            }
+            Connections {
+                target: Hyprland
+                function onRawEvent(event) {
+                    if (["fullscreen", "workspace", "workspacev2", "focusedmon", "focusedmonv2",
+                         "movewindow", "movewindowv2", "closewindow"].indexOf(event.name) >= 0) {
+                        Hyprland.refreshToplevels()
+                        Hyprland.refreshWorkspaces()
+                    }
+                }
+                function onFocusedWorkspaceChanged() { win.updateFullscreen() }
+            }
+            Connections {
+                target: win.monitor?.activeWorkspace?.toplevels ?? null
+                function onValuesChanged() { win.updateFullscreen() }
+            }
+            Connections {
+                target: win.monitor
+                function onActiveWorkspaceChanged() { win.updateFullscreen() }
+            }
+            Timer {
+                // lastIpcObject окон обновляется после refreshToplevels, а не вместе с событием
+                interval: 150; running: true; repeat: true
+                onTriggered: win.updateFullscreen()
+            }
+            visible: Settings.barEditing || !fullscreenCovered
+
             // Окно всегда во всю длину края без отступов, а отступы бара делает его прямоугольник внутри.
             // Раньше отступы были полями самого окна и после перезапуска не всегда обновлялись под сохранённую форму:
             // бар оставался «плавающим» даже в прямом режиме. Свойства прямоугольника обновляются всегда.
@@ -51,7 +93,10 @@ ShellRoot {
             // Место под окна (exclusiveZone) и область кликов (mask) остаются размером с бар
             implicitWidth: modelData.width
             implicitHeight: modelData.height
-            exclusiveZone: Settings.barThickness + Settings.barGap
+            // В стиле «рамка» окно бара рисует рамку и должно лежать ровно по краям экрана, поэтому оно игнорирует резервы
+            // других окон (-1), а место под бар и рамку резервируют невидимые полоски BlobSide. Иначе, когда бар меняет слой
+            // (режим редактирования), его окно сдвигалось на ширину резервов, и между рамкой и краем экрана была пустота
+            exclusiveZone: Settings.blob ? -1 : Settings.barThickness + Settings.barGap
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
             WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
@@ -79,6 +124,39 @@ ShellRoot {
                 }
             }
 
+            // Стиль «рамка»: рамка экрана с толстой стороной под бар и панель меню, выросшая из неё (blob/BlobFrame.qml).
+            // Лежит под барRect, поэтому элементы бара остаются поверх. Содержимое меню рисует окно самого меню (QuickMenu)
+            BlobFrame {
+                id: blobFrame
+                anchors.fill: parent
+                visible: Settings.blob
+                // Меню, которое сейчас раскрыто на этом мониторе: из него и растёт панель
+                readonly property var menu: {
+                    for (const m of [quickMenu, clockMenuScope, statMenuScope, mediaMenuLoader.item, mainPanel])
+                        if (m && m.monitor === win.modelData.name && m.progress > 0) return m
+                    return null
+                }
+
+                edge: Settings.barPosition
+                insetTop: Settings.blobInset("top")
+                insetBottom: Settings.blobInset("bottom")
+                insetLeft: Settings.blobInset("left")
+                insetRight: Settings.blobInset("right")
+                // Скругление бара задаёт углы рамки, скругление интерфейса — углы панели
+                innerRadius: Settings.barRounded ? 24 : 0
+                panelRadius: Settings.r(24)
+                color: Colors[Settings.barColor] ?? Colors.primaryContainer
+                panelColor: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
+
+                progress: menu ? menu.progress : 0
+                panelWidth: menu ? menu.cardWidth : 0
+                panelHeight: menu ? menu.shownHeight : 0
+                anchorAt: menu ? menu.anchorAt : -1
+                sourceCenter: menu ? menu.sourceStart + menu.sourceLength / 2 : 0
+                sourceLength: menu ? menu.sourceLength : 0
+                snap: Settings.blobSnap
+            }
+
             Rectangle {
                 id: barRect
                 // Положение задано числами, а не якорями: так переключение края не зависит от смены якорей
@@ -88,10 +166,10 @@ ShellRoot {
                 width: place.width
                 height: place.height
                 // Прижатый к краям бар без скруглённых концов: «таблетка» у самой кромки экрана выглядела бы странно
-                radius: Settings.barRounded && !Settings.attached ? 999 : 0
-                // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems)
-                color: Settings.islands ? "transparent" : (Colors[Settings.barColor] ?? Colors.primaryContainer)
-                border.width: Settings.islands ? 0 : 1
+                radius: Settings.barRounded && !Settings.attached && !Settings.blob ? 999 : 0
+                // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems), в стиле «рамка» — рамка (BlobFrame)
+                color: Settings.islands || Settings.blob ? "transparent" : (Colors[Settings.barColor] ?? Colors.primaryContainer)
+                border.width: Settings.islands || Settings.blob ? 0 : 1
                 border.color: Qt.lighter(Colors[Settings.barColor] ?? Colors.primaryContainer, 1.3)
 
                 // Элементы бара (логотип, столы, часы, значки) и их перетаскивание: см. BarItems.qml
@@ -102,6 +180,8 @@ ShellRoot {
                     menu: quickMenu
                     clockMenu: clockMenuScope
                     statMenu: statMenuScope
+                    mediaMenu: mediaMenuLoader.item
+                    panelMenu: mainPanel
                     screenName: win.modelData.name
                     screenWidth: win.modelData.width
                     screenHeight: win.modelData.height

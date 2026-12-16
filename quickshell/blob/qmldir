@@ -1,0 +1,2 @@
+singleton BlobGeometry BlobGeometry.qml
+BlobFrame BlobFrame.qml
