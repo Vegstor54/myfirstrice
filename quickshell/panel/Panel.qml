@@ -282,7 +282,7 @@ Scope {
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
                 // Без рамки панель по центру экрана, как раньше; в стиле «рамка» растёт из бара под кнопкой
-                centered: !Settings.blob
+                centered: !Settings.blob || fullscreenActive
                 blob: Settings.blob
                 externalProgress: root.progress
                 openWidth: root.cardWidth
