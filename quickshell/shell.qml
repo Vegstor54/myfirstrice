@@ -85,7 +85,12 @@ ShellRoot {
                 id: blobFrame
                 anchors.fill: parent
                 visible: Settings.blob
-                readonly property bool menuHere: quickMenu.monitor === win.modelData.name
+                // Меню, которое сейчас раскрыто на этом мониторе: из него и растёт панель
+                readonly property var menu: {
+                    for (const m of [quickMenu, clockMenuScope, statMenuScope])
+                        if (m.monitor === win.modelData.name && m.progress > 0) return m
+                    return null
+                }
 
                 edge: Settings.barPosition
                 insetTop: edge === "top" ? Settings.blobStrip : 0
@@ -98,12 +103,12 @@ ShellRoot {
                 color: Colors[Settings.barColor] ?? Colors.primaryContainer
                 panelColor: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
 
-                progress: menuHere ? quickMenu.progress : 0
-                panelWidth: quickMenu.cardWidth
-                panelHeight: quickMenu.shownHeight
-                anchorAt: quickMenu.anchorAt
-                sourceCenter: quickMenu.sourceStart + quickMenu.sourceLength / 2
-                sourceLength: quickMenu.sourceLength
+                progress: menu ? menu.progress : 0
+                panelWidth: menu ? menu.cardWidth : 0
+                panelHeight: menu ? menu.shownHeight : 0
+                anchorAt: menu ? menu.anchorAt : -1
+                sourceCenter: menu ? menu.sourceStart + menu.sourceLength / 2 : 0
+                sourceLength: menu ? menu.sourceLength : 0
                 margin: Settings.blobMargin
             }
 

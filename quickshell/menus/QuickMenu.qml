@@ -31,42 +31,10 @@ Scope {
             : tab === "notifications" ? 440
             : tab === "bluetooth" ? 400 : 260)
             - (tabs.length > 1 ? 0 : 52)
-    // Высота с плавной сменой при переключении вкладки (в стиле «рамка» её читает и рамка в окне бара)
-    property real shownHeight: cardHeight
-    Behavior on shownHeight {
-        enabled: root.progress === 1
-        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-    }
-
-    // Как раскрыто меню: 0 — закрыто, 1 — открыто (в отскоке чуть больше). Нужно стилю «рамка»: по нему растёт
-    // и форма в окне бара, и содержимое в окне меню. Обычная карточка (MorphCard) крутит свой прогресс сама
-    property real progress: 0
-    NumberAnimation {
-        id: openAnim
-        target: root
-        property: "progress"
-        to: 1
-        duration: 320
-        easing.type: Easing.OutBack
-        easing.overshoot: 0.8
-    }
-    NumberAnimation {
-        id: closeAnim
-        target: root
-        property: "progress"
-        to: 0
-        duration: 220
-        easing.type: Easing.InOutCubic
-    }
-    onShownChanged: {
-        if (shown) {
-            closeAnim.stop()
-            openAnim.restart()
-        } else {
-            openAnim.stop()
-            closeAnim.restart()
-        }
-    }
+    // Прогресс раскрытия и высота со сглаживанием: их читает и окно бара в стиле «рамка» (см. MenuMotion.qml)
+    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight }
+    readonly property real progress: motion.progress
+    readonly property real shownHeight: motion.shownHeight
 
     // Вкладка Bluetooth показывается, только если установлен bluez и есть адаптер
     readonly property var tabs: [

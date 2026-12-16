@@ -52,3 +52,4 @@ NetSettingsTab panel/NetSettingsTab.qml
 singleton KeyboardState state/KeyboardState.qml
 singleton BlobGeometry blob/BlobGeometry.qml
 BlobFrame blob/BlobFrame.qml
+MenuMotion menus/MenuMotion.qml
