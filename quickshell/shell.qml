@@ -15,7 +15,7 @@ ShellRoot {
     // Выбор источника трека (правый клик на треке в баре); без модуля Mpris не загрузится, остальное работает
     LazyLoader { id: mediaMenuLoader; active: true; source: "menus/MediaMenu.qml" }
 
-    // Стиль «рамка»: резерв места под рамку по трём сторонам без бара (сам бар резервирует свою)
+    // Стиль «рамка»: резерв места под бар и рамку по всем четырём сторонам (окно бара само ничего не резервирует)
     BlobSide { side: "left" }
     BlobSide { side: "right" }
     BlobSide { side: "top" }
@@ -60,7 +60,10 @@ ShellRoot {
             // Место под окна (exclusiveZone) и область кликов (mask) остаются размером с бар
             implicitWidth: modelData.width
             implicitHeight: modelData.height
-            exclusiveZone: Settings.blob ? Settings.blobStrip : Settings.barThickness + Settings.barGap
+            // В стиле «рамка» окно бара рисует рамку и должно лежать ровно по краям экрана, поэтому оно игнорирует резервы
+            // других окон (-1), а место под бар и рамку резервируют невидимые полоски BlobSide. Иначе, когда бар меняет слой
+            // (режим редактирования), его окно сдвигалось на ширину резервов, и между рамкой и краем экрана была пустота
+            exclusiveZone: Settings.blob ? -1 : Settings.barThickness + Settings.barGap
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
             WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
