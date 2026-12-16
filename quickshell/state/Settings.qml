@@ -54,6 +54,9 @@ Singleton {
     readonly property int barSideMargin: 16
     // Стиль «острова»: у бара нет общей подложки, у каждой зоны (слева, по центру, справа) своя «таблетка»
     readonly property bool islands: barStyle === "islands"
+    // Стиль «рамка»: сторона бара становится толстой стороной рамки экрана, а меню вырастают из неё одной формой
+    // (blob/BlobFrame.qml). Это один из вариантов стиля бара, поэтому с «Сплошной» и «Острова» не конфликтует
+    readonly property bool blob: barStyle === "frame"
     // Положение самого бара: «Плавающий» добавляет отступы, «К краям экрана» убирает их, в том числе у островов
     // (они прижимаются к кромке экрана, форма влияет только на скругление).
     readonly property bool attached: barAttached
@@ -68,6 +71,10 @@ Singleton {
     readonly property int barGap: attached ? 0 : 8
     // Толщина бара. Боковой шире: часы и значения в нём должны помещаться по ширине
     readonly property int barThickness: vertical ? barHeight + 10 : barHeight
+    // Толщина стороны рамки в стиле «рамка»: бар и поровну отступа с двух сторон («К краям экрана» отступов не даёт)
+    readonly property int blobStrip: barThickness + 2 * barGap
+    // Насколько панель меню не доходит до углов экрана вдоль бара: ближе рамка и панель сливаются в узкую щель
+    readonly property int blobMargin: 40
 
     // Где стоит бар на экране screenWidth × screenHeight
     function barGeometry(screenWidth, screenHeight) {
@@ -163,7 +170,8 @@ Singleton {
             property bool showLogo: true
             // Форма бара: true — скруглённый «таблеткой» с отступами, false — прямой и во всю ширину экрана
             property bool barRounded: true
-            // Стиль бара: "solid" — одна общая подложка, "islands" — отдельная «таблетка» на каждую зону
+            // Стиль бара: "solid" — одна общая подложка, "islands" — отдельная «таблетка» на каждую зону,
+            // "frame" — бар как сторона рамки экрана, из которой вырастают меню
             property string barStyle: "solid"
             // Сплошной бар прижат к краям экрана (без отступов), независимо от скругления элементов
             property bool barAttached: false

@@ -25,6 +25,49 @@ Scope {
     // Вкладки группы значков, по которой открыли меню; пусто — показывать все
     property var groupTabs: []
 
+    // Размер карточки. Высоту разные вкладки задают по-своему
+    readonly property real cardWidth: 400
+    readonly property real cardHeight: (tab === "sound" ? 520
+            : tab === "notifications" ? 440
+            : tab === "bluetooth" ? 400 : 260)
+            - (tabs.length > 1 ? 0 : 52)
+    // Высота с плавной сменой при переключении вкладки (в стиле «рамка» её читает и рамка в окне бара)
+    property real shownHeight: cardHeight
+    Behavior on shownHeight {
+        enabled: root.progress === 1
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+    }
+
+    // Как раскрыто меню: 0 — закрыто, 1 — открыто (в отскоке чуть больше). Нужно стилю «рамка»: по нему растёт
+    // и форма в окне бара, и содержимое в окне меню. Обычная карточка (MorphCard) крутит свой прогресс сама
+    property real progress: 0
+    NumberAnimation {
+        id: openAnim
+        target: root
+        property: "progress"
+        to: 1
+        duration: 320
+        easing.type: Easing.OutBack
+        easing.overshoot: 0.8
+    }
+    NumberAnimation {
+        id: closeAnim
+        target: root
+        property: "progress"
+        to: 0
+        duration: 220
+        easing.type: Easing.InOutCubic
+    }
+    onShownChanged: {
+        if (shown) {
+            closeAnim.stop()
+            openAnim.restart()
+        } else {
+            openAnim.stop()
+            closeAnim.restart()
+        }
+    }
+
     // Вкладка Bluetooth показывается, только если установлен bluez и есть адаптер
     readonly property var tabs: [
         { id: "notifications", label: "Уведомления" },
@@ -107,11 +150,10 @@ Scope {
                 anchorAt: root.anchorAt
                 sourceStart: root.sourceStart
                 sourceLength: root.sourceLength
-                openWidth: 400
-                openHeight: (root.tab === "sound" ? 520
-                        : root.tab === "notifications" ? 440
-                        : root.tab === "bluetooth" ? 400 : 260)
-                        - (root.tabs.length > 1 ? 0 : 52)
+                blob: Settings.blob
+                externalProgress: root.progress
+                openWidth: root.cardWidth
+                openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
                 ColumnLayout {
                     anchors.fill: parent

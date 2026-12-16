@@ -51,7 +51,7 @@ ShellRoot {
             // Место под окна (exclusiveZone) и область кликов (mask) остаются размером с бар
             implicitWidth: modelData.width
             implicitHeight: modelData.height
-            exclusiveZone: Settings.barThickness + Settings.barGap
+            exclusiveZone: Settings.blob ? Settings.blobStrip : Settings.barThickness + Settings.barGap
             color: "transparent"
             // В режиме редактирования бар поднимается над экраном с обоями (BarEditMode, слой Top)
             WlrLayershell.layer: Settings.barEditing ? WlrLayer.Overlay : WlrLayer.Top
@@ -79,6 +79,34 @@ ShellRoot {
                 }
             }
 
+            // Стиль «рамка»: рамка экрана с толстой стороной под бар и панель меню, выросшая из неё (blob/BlobFrame.qml).
+            // Лежит под барRect, поэтому элементы бара остаются поверх. Содержимое меню рисует окно самого меню (QuickMenu)
+            BlobFrame {
+                id: blobFrame
+                anchors.fill: parent
+                visible: Settings.blob
+                readonly property bool menuHere: quickMenu.monitor === win.modelData.name
+
+                edge: Settings.barPosition
+                insetTop: edge === "top" ? Settings.blobStrip : 0
+                insetBottom: edge === "bottom" ? Settings.blobStrip : 0
+                insetLeft: edge === "left" ? Settings.blobStrip : 0
+                insetRight: edge === "right" ? Settings.blobStrip : 0
+                // Скругление бара задаёт углы рамки, скругление интерфейса — углы панели
+                innerRadius: Settings.barRounded ? 24 : 0
+                panelRadius: Settings.r(24)
+                color: Colors[Settings.barColor] ?? Colors.primaryContainer
+                panelColor: Qt.rgba(Colors.surfaceContainer.r, Colors.surfaceContainer.g, Colors.surfaceContainer.b, 0.95)
+
+                progress: menuHere ? quickMenu.progress : 0
+                panelWidth: quickMenu.cardWidth
+                panelHeight: quickMenu.shownHeight
+                anchorAt: quickMenu.anchorAt
+                sourceCenter: quickMenu.sourceStart + quickMenu.sourceLength / 2
+                sourceLength: quickMenu.sourceLength
+                margin: Settings.blobMargin
+            }
+
             Rectangle {
                 id: barRect
                 // Положение задано числами, а не якорями: так переключение края не зависит от смены якорей
@@ -88,10 +116,10 @@ ShellRoot {
                 width: place.width
                 height: place.height
                 // Прижатый к краям бар без скруглённых концов: «таблетка» у самой кромки экрана выглядела бы странно
-                radius: Settings.barRounded && !Settings.attached ? 999 : 0
-                // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems)
-                color: Settings.islands ? "transparent" : (Colors[Settings.barColor] ?? Colors.primaryContainer)
-                border.width: Settings.islands ? 0 : 1
+                radius: Settings.barRounded && !Settings.attached && !Settings.blob ? 999 : 0
+                // В стиле «острова» подложку рисуют сами острова (BarIsland в BarItems), в стиле «рамка» — рамка (BlobFrame)
+                color: Settings.islands || Settings.blob ? "transparent" : (Colors[Settings.barColor] ?? Colors.primaryContainer)
+                border.width: Settings.islands || Settings.blob ? 0 : 1
                 border.color: Qt.lighter(Colors[Settings.barColor] ?? Colors.primaryContainer, 1.3)
 
                 // Элементы бара (логотип, столы, часы, значки) и их перетаскивание: см. BarItems.qml

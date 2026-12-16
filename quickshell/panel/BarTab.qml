@@ -141,7 +141,8 @@ Flickable {
             Repeater {
                 model: [
                     { id: "solid",   label: "Сплошной" },
-                    { id: "islands", label: "Острова" }
+                    { id: "islands", label: "Острова" },
+                    { id: "frame",   label: "Рамка" }
                 ]
 
                 Rectangle {
@@ -173,6 +174,16 @@ Flickable {
                     }
                 }
             }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "«Рамка»: бар становится стороной рамки экрана, а меню вырастают из неё одной формой. «Скруглённый» тогда скругляет углы рамки, «Плавающий» даёт бару отступ с обеих сторон. Пока так вырастает только меню значков (интернет, звук, уведомления), остальные меню открываются как раньше."
+            wrapMode: Text.WordWrap
+            color: Colors.text
+            opacity: 0.7
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 13
         }
 
         Text {

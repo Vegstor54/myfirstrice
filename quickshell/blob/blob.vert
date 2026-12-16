@@ -13,7 +13,8 @@ layout(std140, binding = 0) uniform buf {
     float blend;        // радиус слияния рамки и панели, пиксели
     vec4 inset;         // толщина рамки: слева, сверху, справа, снизу
     vec4 panel;         // панель: x, y, ширина, высота (в пикселях)
-    vec4 color;         // цвет рамки и панели (без premultiply)
+    vec4 color;         // цвет рамки (без premultiply)
+    vec4 panelColor;    // цвет панели (без premultiply)
 };
 
 void main() {

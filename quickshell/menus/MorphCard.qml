@@ -20,8 +20,13 @@ Rectangle {
 
     default property alias content: holder.data
 
+    // Стиль бара «рамка»: форму рисует рамка в окне бара (BlobFrame), а карточка только держит содержимое в её видимой
+    // части. Тогда «прогресс» один на всё меню (externalProgress: его крутит само меню), потому что по нему растёт и форма
+    property bool blob: false
+    property real externalProgress: 0
+
     // 0 — «таблетка» в баре, 1 — открытое меню. Во время «отскока» бывает чуть больше 1
-    property real progress: 0
+    property real progress: blob ? externalProgress : 0
     // Нужно ли ещё показывать окно: меню открыто или не доиграло закрытие
     readonly property bool active: shown || progress > 0
 
@@ -50,33 +55,40 @@ Rectangle {
     readonly property real pillX: vertical ? bar.x + 4 : pillStart
     readonly property real pillY: vertical ? pillStart : bar.y + 4
 
-    x: mix(pillX, openX, progress)
-    y: mix(pillY, openY, progress)
-    width: mix(pillWidth, openWidth, progress)
-    height: mix(pillHeight, openHeight, progress)
-    radius: Math.max(0, mix(Settings.barRounded ? pillThickness / 2 : 0, Settings.r(24), clamp01(progress)))
+    // Видимая часть панели в стиле «рамка»: те же числа, что у формы в BlobFrame
+    readonly property rect blobRect: BlobGeometry.visibleRect(Settings.barPosition, parent.width, parent.height,
+        Settings.blobStrip, anchorAt, sourceStart + sourceLength / 2, sourceLength, openWidth, openHeight, progress,
+        Settings.blobMargin)
+
+    x: blob ? blobRect.x : mix(pillX, openX, progress)
+    y: blob ? blobRect.y : mix(pillY, openY, progress)
+    width: blob ? blobRect.width : mix(pillWidth, openWidth, progress)
+    height: blob ? blobRect.height : mix(pillHeight, openHeight, progress)
+    radius: blob ? 0 : Math.max(0, mix(Settings.barRounded ? pillThickness / 2 : 0, Settings.r(24), clamp01(progress)))
 
     readonly property color pillColor: Colors[Settings.barColor] ?? Colors.primaryContainer
     readonly property real colorMix: clamp01(progress)
-    color: Qt.rgba(mix(pillColor.r, Colors.surfaceContainer.r, colorMix),
+    color: blob ? "transparent"
+         : Qt.rgba(mix(pillColor.r, Colors.surfaceContainer.r, colorMix),
                    mix(pillColor.g, Colors.surfaceContainer.g, colorMix),
                    mix(pillColor.b, Colors.surfaceContainer.b, colorMix),
                    mix(1, 0.95, colorMix))
-    border.width: 1
+    border.width: blob ? 0 : 1
     border.color: Qt.rgba(Colors.primary.r, Colors.primary.g, Colors.primary.b, 0.35)
     // Только в самом начале и конце: чтобы «таблетка» не появлялась и не пропадала рывком
-    opacity: clamp01(progress / 0.15)
+    opacity: blob ? 1 : clamp01(progress / 0.15)
     clip: true
 
-    // Смена высоты уже открытого меню (другая вкладка) тоже плавная
+    // Смена высоты уже открытого меню (другая вкладка) тоже плавная.
+    // В стиле «рамка» её сглаживает само меню, чтобы форма и содержимое менялись вместе
     Behavior on openHeight {
-        enabled: card.progress === 1
+        enabled: card.progress === 1 && !card.blob
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
 
     states: State {
         name: "open"
-        when: card.shown
+        when: card.shown && !card.blob
         PropertyChanges { card.progress: 1 }
     }
     transitions: [

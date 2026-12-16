@@ -13,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 inset;
     vec4 panel;
     vec4 color;
+    vec4 panelColor;
 };
 
 // Расстояние до скруглённого прямоугольника: меньше нуля внутри
@@ -46,5 +47,10 @@ void main() {
 
     // Сглаживание края на один пиксель; Qt ждёт premultiplied alpha
     float a = 1.0 - smoothstep(-0.5, 0.5, d);
-    fragColor = vec4(color.rgb * a, a) * color.a * qt_Opacity;
+
+    // Цвет: сама рамка (бар) своего цвета, а всё, что вылезло в «окно» над ней (панель и стыки), цвета панели.
+    // Граница проходит по внутреннему краю рамки
+    float inHole = smoothstep(-1.5, 1.5, dFrame);
+    vec4 c = mix(color, panelColor, inHole);
+    fragColor = vec4(c.rgb * a, a) * c.a * qt_Opacity;
 }
