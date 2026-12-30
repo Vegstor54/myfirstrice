@@ -39,15 +39,17 @@ vec3 sampleWallpaper(vec2 screenPos, float lod) {
 vec3 blurred(vec2 screenPos) {
     if (blur < 0.5)
         return sampleWallpaper(screenPos, 0.0);
+
+    // Mipmap уже даёт основное размытие. Четырёхточечная подвыборка сохраняет мягкость,
+    // но заметно дешевле прежних 13 выборок на каждый пиксель.
     float scale = max(screenSize.x / wallpaperSize.x, screenSize.y / wallpaperSize.y);
     float lod = max(0.0, log2(max(blur / scale / 3.0, 1.0)));
-    vec3 sum = sampleWallpaper(screenPos, lod) * 4.0;
-    for (int i = 0; i < 12; ++i) {
-        float r = sqrt((float(i) + 0.5) / 12.0) * blur;
-        float a = float(i) * 2.39996323;
-        sum += sampleWallpaper(screenPos + vec2(cos(a), sin(a)) * r, lod);
-    }
-    return sum / 16.0;
+    float radius = blur * 0.5;
+    vec3 sum = sampleWallpaper(screenPos + vec2(radius, 0.0), lod);
+    sum += sampleWallpaper(screenPos - vec2(radius, 0.0), lod);
+    sum += sampleWallpaper(screenPos + vec2(0.0, radius), lod);
+    sum += sampleWallpaper(screenPos - vec2(0.0, radius), lod);
+    return sum * 0.25;
 }
 
 void main() {
@@ -59,21 +61,28 @@ void main() {
         return;
     }
 
-    vec2 grad = vec2(sdGlass(coord + vec2(0.5, 0.0)) - sdGlass(coord - vec2(0.5, 0.0)),
-                     sdGlass(coord + vec2(0.0, 0.5)) - sdGlass(coord - vec2(0.0, 0.5)));
-    vec2 n = grad / max(length(grad), 0.0001);
     float depth = max(-d, 0.0);
     float bevel = clamp(min(size.x, size.y) * 0.48, 1.0, 24.0);
     float edge = 1.0 - clamp(depth / bevel, 0.0, 1.0);
+    vec2 n = vec2(0.0, -1.0);
+    // В центре поверхности нормаль не влияет на результат, поэтому не считаем
+    // четыре дополнительных SDF-выборки там, где нет кромки.
+    if (depth < bevel * 1.1) {
+        vec2 grad = vec2(sdGlass(coord + vec2(0.5, 0.0)) - sdGlass(coord - vec2(0.5, 0.0)),
+                         sdGlass(coord + vec2(0.0, 0.5)) - sdGlass(coord - vec2(0.0, 0.5)));
+        n = grad / max(length(grad), 0.0001);
+    }
 
     // Выпуклая линза: фон стягивается внутрь, а не просто сдвигается целиком.
     float curvature = edge * edge * (0.35 + 0.65 * edge);
     vec2 shift = -n * min(refraction, bevel * 1.6) * curvature;
     vec2 p = origin + coord + shift;
     vec3 c = blurred(p);
-    float dispersion = min(refraction * 0.045, 1.1) * curvature;
-    c.r = mix(c.r, sampleWallpaper(p - n * dispersion, 0.0).r, edge * 0.65);
-    c.b = mix(c.b, sampleWallpaper(p + n * dispersion, 0.0).b, edge * 0.65);
+    if (refraction > 0.01) {
+        float dispersion = min(refraction * 0.045, 1.1) * curvature;
+        c.r = mix(c.r, sampleWallpaper(p - n * dispersion, 0.0).r, edge * 0.65);
+        c.b = mix(c.b, sampleWallpaper(p + n * dispersion, 0.0).b, edge * 0.65);
+    }
 
     // Оттенок — примесь, не серая подложка. Сначала снимаем premultiplied alpha Qt.
     vec3 tintColor = tint.a > 0.0001 ? tint.rgb / tint.a : vec3(0.0);

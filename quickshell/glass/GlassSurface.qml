@@ -57,6 +57,14 @@ Item {
         anchors.fill: parent
         active: glass.ready
         sourceComponent: ShaderEffect {
+            // Стекло слегка мягче обычного интерфейса, поэтому половинного разрешения достаточно.
+            // Это уменьшает число фрагментов примерно в четыре раза на баре и карточках.
+            readonly property real renderScale: 0.5
+            layer.enabled: true
+            layer.smooth: true
+            layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * renderScale)),
+                                       Math.max(1, Math.ceil(height * renderScale)))
+
             property var wallpaper: image
             readonly property real refraction: Settings.glassRefraction / 100 * Math.min(width, height) * 0.75
             readonly property real blur: Settings.glassBlur * 0.16
