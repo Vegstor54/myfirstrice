@@ -192,6 +192,10 @@ def package_info() -> dict[str, Any]:
             result = run([helper, "-Qua"], timeout=60)
             if result.returncode == 0:
                 system["aur"] = len([line for line in result.stdout.splitlines() if line.strip()])
+            elif (Path(helper).name == "yay" and result.returncode == 1
+                  and not result.stdout.strip() and not result.stderr.strip()):
+                # yay uses a silent exit code 1 when there are no upgrades.
+                system["aur"] = 0
             else:
                 if system["message"]:
                     system["message"] += "; "
@@ -200,10 +204,11 @@ def package_info() -> dict[str, Any]:
         except (OSError, subprocess.SubprocessError) as exc:
             system["message"] += "; AUR: " + error_text(exc)
             system["error"] = True
-    if not system["message"]:
-        system["message"] = "Пакеты актуальны"
     if system["official"] is not None and system["aur"] is not None:
         system["available"] = system["official"] + system["aur"]
+    if not system["message"]:
+        system["message"] = (f"Доступно обновлений пакетов: {system['available']}"
+                             if system["available"] else "Пакеты актуальны")
     return system
 
 

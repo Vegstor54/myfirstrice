@@ -22,10 +22,19 @@ Scope {
     property real sourceLength: 0
     // Для рамки в окне бара (shell.qml): монитор, размеры и прогресс раскрытия, как у других меню
     readonly property string monitor: anchorMonitor
-    // Страница «Дисплеи» шире и выше остальных: на ней превью и список мониторов
-    readonly property real cardHeight: activeTab === "displays" ? 680 : 544
+    readonly property var panelScreen: Quickshell.screens.find(s => s.name === anchorMonitor) ?? Quickshell.screens[0]
+    readonly property real availableWidth: Math.max(0, (panelScreen?.width ?? 1280)
+        - (Settings.blob && Settings.vertical ? Settings.blobStrip : 0) - 40)
+    readonly property real availableHeight: Math.max(0, (panelScreen?.height ?? 800)
+        - (Settings.blob && !Settings.vertical ? Settings.blobStrip : 0) - 40)
+    readonly property real cardHeight: Math.min(activeTab === "displays" ? 740 : 640, availableHeight)
     readonly property real cardWidth: motion.shownWidth
-    MenuMotion { id: motion; shown: root.shown; targetHeight: root.cardHeight; targetWidth: root.activeTab === "displays" ? 560 : 384 }
+    MenuMotion {
+        id: motion
+        shown: root.shown
+        targetHeight: root.cardHeight
+        targetWidth: Math.min(root.activeTab === "displays" ? 1040 : 960, root.availableWidth)
+    }
     readonly property real progress: motion.progress
     readonly property real shownHeight: motion.shownHeight
 
@@ -45,14 +54,14 @@ Scope {
 
     // Пункты главного меню
     readonly property var pages: [
-        { id: "apps",     title: "Apps",     subtitle: "Запуск приложений" },
-        { id: "hyprland", title: "Hyprland", subtitle: "Конфигурация оконного менеджера" },
-        { id: "control",  title: "Control Center", subtitle: "Сеть, Bluetooth, звук, уведомления" },
-        { id: "defaults", title: "Defaults", subtitle: "Приложения по умолчанию" },
-        { id: "style",    title: "Style",    subtitle: "Цвета, шрифт, бар и обои" },
-        { id: "displays", title: "Displays", subtitle: "Мониторы: расположение и режим" },
-        { id: "updates",   title: "Автообновление", subtitle: "Райс и пакеты системы" },
-        { id: "system",   title: "System",   subtitle: "Сон, гибернация, перезагрузка, выключение" }
+        { id: "apps",     title: "Apps",     navTitle: "Приложения", subtitle: "Запуск приложений" },
+        { id: "hyprland", title: "Hyprland", navTitle: "Hyprland", subtitle: "Конфигурация оконного менеджера" },
+        { id: "control",  title: "Control Center", navTitle: "Управление", subtitle: "Сеть, Bluetooth, звук, уведомления" },
+        { id: "defaults", title: "Defaults", navTitle: "По умолчанию", subtitle: "Приложения по умолчанию" },
+        { id: "style",    title: "Style",    navTitle: "Оформление", subtitle: "Цвета, шрифт, бар и обои" },
+        { id: "displays", title: "Displays", navTitle: "Дисплеи", subtitle: "Мониторы: расположение и режим" },
+        { id: "updates",  title: "Автообновление", navTitle: "Обновления", subtitle: "Райс и пакеты системы" },
+        { id: "system",   title: "System",   navTitle: "Питание", subtitle: "Сон, гибернация, перезагрузка, выключение" }
     ]
 
     // Пункт с полем action не открывает страницу, а запускает scripts/power.sh <action>.
@@ -114,13 +123,16 @@ Scope {
     }
 
     function titleOf(id) {
-        const all = pages.concat(...Object.values(subpages))
-        for (let i = 0; i < all.length; i++)
-            if (all[i].id === id) return all[i].title
-        return ""
+        if (id === "menu") return "Главная"
+        const item = itemById(id)
+        return item ? (item.navTitle ?? item.title) : ""
     }
 
     function openPage(id) {
+        if (root.closeLocked) {
+            root.closeBlocked()
+            return
+        }
         // Все настройки бара живут в режиме редактирования (bar/BarEditMode.qml)
         if (id === "style/bar") {
             root.shown = false
@@ -239,6 +251,49 @@ Scope {
                 }
             }
 
+            function cyclePage(delta) {
+                const ids = ["menu"].concat(root.pages.map(p => p.id))
+                const current = ids.indexOf(root.activeTab.split("/")[0])
+                root.openPage(ids[(current + delta + ids.length) % ids.length])
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Tab"
+                enabled: root.shown && win.isFocused
+                onActivated: win.cyclePage(1)
+            }
+            Shortcut {
+                sequence: "Ctrl+Shift+Tab"
+                enabled: root.shown && win.isFocused
+                onActivated: win.cyclePage(-1)
+            }
+
+            function navigate(event) {
+                if (event.key === Qt.Key_Backspace) {
+                    if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
+                } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                    win.focusNext(event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))
+                } else if (root.isMenu(root.activeTab) && dim.activeFocus) {
+                    const items = root.itemsOf(root.activeTab)
+                    if (items.length === 0) return
+                    const columns = pageLoader.item?.columns ?? 1
+                    if (event.key === Qt.Key_Down || event.key === Qt.Key_Up
+                            || event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                        const step = event.key === Qt.Key_Down ? columns
+                                   : event.key === Qt.Key_Up ? -columns
+                                   : event.key === Qt.Key_Right ? 1 : -1
+                        root.menuIndex = (root.menuIndex + step + items.length) % items.length
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                        root.openPage(items[root.menuIndex].id)
+                    } else return
+                } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down) {
+                    win.focusNext(true)
+                } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
+                    win.focusNext(false)
+                } else return
+                event.accepted = true
+            }
+
             Rectangle {
                 id: dim
                 anchors.fill: parent
@@ -248,30 +303,7 @@ Scope {
                 focus: true
 
                 Keys.onEscapePressed: root.close()
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Backspace) {
-                        if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
-                        event.accepted = true
-                    } else if (root.isMenu(root.activeTab)) {
-                        const items = root.itemsOf(root.activeTab)
-                        if (event.key === Qt.Key_Down) {
-                            root.menuIndex = (root.menuIndex + 1) % items.length
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Up) {
-                            root.menuIndex = (root.menuIndex + items.length - 1) % items.length
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            root.openPage(items[root.menuIndex].id)
-                            event.accepted = true
-                        }
-                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Right || event.key === Qt.Key_Down) {
-                        win.focusNext(true)
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
-                        win.focusNext(false)
-                        event.accepted = true
-                    }
-                }
+                Keys.onPressed: event => win.navigate(event)
 
                 Behavior on opacity { NumberAnimation { id: fade; duration: 180; easing.type: Easing.OutCubic } }
 
@@ -297,105 +329,199 @@ Scope {
                 openWidth: root.cardWidth
                 openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
+                color: card.useBlob ? "transparent" : Colors.surface
+                border.color: Qt.alpha(Colors.primary, 0.18)
                 Keys.onEscapePressed: root.close()
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Backspace) {
-                        if (root.activeTab !== "menu" && !event.isAutoRepeat) root.back()
-                        event.accepted = true
-                    } else if (!root.isMenu(root.activeTab)
-                               && (event.key === Qt.Key_Tab || event.key === Qt.Key_Right || event.key === Qt.Key_Down)) {
-                        win.focusNext(true)
-                        event.accepted = true
-                    } else if (!root.isMenu(root.activeTab)
-                               && (event.key === Qt.Key_Backtab || event.key === Qt.Key_Left || event.key === Qt.Key_Up)) {
-                        win.focusNext(false)
-                        event.accepted = true
-                    }
-                }
+                Keys.onPressed: event => win.navigate(event)
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 16
+                    anchors.margins: 12
+                    spacing: 8
 
-                    // Шапка страницы: «назад» и название (на главном экране её нет, «Дисплеи» рисуют свою шапку)
-                    Rectangle {
+                    Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        visible: root.activeTab !== "menu" && root.activeTab !== "displays"
-                        radius: Settings.r(999)
-                        color: backMouse.containsMouse ? Settings.fillHover : Settings.fill
-                        border.width: 0
+                        Layout.preferredHeight: 38
 
                         Text {
-                            anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
-                            anchors.leftMargin: 16
-                            text: "‹   " + root.titleOf(root.activeTab)
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "VGST54OS"
+                            color: Qt.alpha(Colors.text, 0.45)
+                            font.family: Settings.uiFontFamily
+                            font.pixelSize: 10
+                            font.letterSpacing: 2
+                            visible: card.openWidth >= 760
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Настройки"
                             color: Colors.text
                             font.family: Settings.uiFontFamily
-                            font.pixelSize: 14
-                            font.bold: true
+                            font.pixelSize: 16
+                            font.weight: Font.DemiBold
                         }
-                        MouseArea {
-                            id: backMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.back()
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 32
+                            height: 32
+                            radius: Settings.r(999)
+                            color: closeMouse.containsMouse ? Qt.alpha(Colors.text, 0.1) : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                color: Colors.text
+                                font.pixelSize: 22
+                            }
+                            KeyboardMouseArea {
+                                id: closeMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.close()
+                                ToolTip.visible: containsMouse
+                                ToolTip.text: "Закрыть · Esc"
+                            }
                         }
                     }
 
-                    // Прокрутка: страницы, что не помещаются по высоте, листаются колесом или полосой прокрутки.
-                    // Страницы со своим списком просто занимают всю высоту
-                    Flickable {
-                        id: pageScroll
-                        // где мышь была в прошлый раз (null, пока не появлялась)
-                        property var pointer: null
-                        ScrollBar.vertical: ThinScrollBar {}
-                        acceptedButtons: Qt.NoButton   // мышью листаем колесом и полосой, не перетаскиванием
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        contentWidth: width
-                        contentHeight: pageLoader.height
-                        boundsBehavior: Flickable.StopAtBounds
-                        interactive: contentHeight > height
+                        spacing: 12
 
-                        // Прокручивает так, чтобы элемент (выбранный с клавиатуры) был виден
-                        function reveal(target) {
-                            const top = target.mapToItem(contentItem, 0, 0).y
-                            if (top < contentY) contentY = top
-                            else if (top + target.height > contentY + height)
-                                contentY = top + target.height - height
+                        PanelSidebar {
+                            Layout.preferredWidth: compact ? 48 : 184
+                            Layout.minimumWidth: Layout.preferredWidth
+                            Layout.maximumWidth: Layout.preferredWidth
+                            Layout.fillWidth: false
+                            Layout.fillHeight: true
+                            compact: card.openWidth < 760
+                            pages: root.pages
+                            activeTab: root.activeTab
+                            onActivated: page => root.openPage(page)
                         }
 
-                        Connections {
-                            target: root
-                            function onActiveTabChanged() { pageScroll.contentY = 0 }
-                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: Settings.r(20)
+                            color: Colors.surfaceContainer
 
-                        Loader {
-                        id: pageLoader
-                        width: pageScroll.width - (pageScroll.interactive ? 14 : 0)
-                        height: Math.max(pageScroll.height, item ? item.implicitHeight : 0)
-                        sourceComponent: root.isMenu(root.activeTab) ? menuPage
-                                       : root.activeTab === "defaults" ? defaultsTab
-                                       : root.activeTab === "apps" ? appsTab
-                                       : root.activeTab === "hyprland" ? hyprlandTab
-                                       : root.activeTab === "displays" ? displaysTab
-                                       : root.activeTab === "updates" ? updatesTab
-                                       : root.activeTab === "control/network" ? networkTab
-                                       : root.activeTab === "control/bluetooth" ? bluetoothPage
-                                       : root.activeTab === "control/sound" ? soundTab
-                                       : root.activeTab === "control/notifications" ? notificationsTab
-                                       : root.activeTab === "style/font" ? fontTab
-                                       : root.activeTab === "style/shape" ? shapeTab
-                                       : root.activeTab === "style/wallpaper" ? wallpaperTab
-                                       : root.activeTab === "style/animations" ? animationsTab
-                                       : root.activeTab === "style/opacity" ? opacityTab
-                                       : root.activeTab === "style/rules" ? opaqueTab
-                                       : colorsTab
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 22
+                                spacing: 18
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: root.activeTab !== "displays"
+                                    spacing: 12
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 30
+                                        Layout.preferredHeight: 30
+                                        visible: root.activeTab !== "menu"
+                                        radius: Settings.r(999)
+                                        color: backMouse.containsMouse ? Qt.alpha(Colors.text, 0.1) : "transparent"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "‹"
+                                            color: Colors.text
+                                            font.pixelSize: 26
+                                        }
+                                        KeyboardMouseArea {
+                                            id: backMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.back()
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.text: "Назад · Backspace"
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.titleOf(root.activeTab)
+                                            color: Colors.text
+                                            font.family: Settings.uiFontFamily
+                                            font.pixelSize: 20
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.activeTab === "menu" ? "Всё для вашего рабочего стола"
+                                                : (root.itemById(root.activeTab)?.subtitle ?? "")
+                                            color: Qt.alpha(Colors.text, 0.5)
+                                            font.family: Settings.uiFontFamily
+                                            font.pixelSize: 12
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+                                }
+
+                                Flickable {
+                                    id: pageScroll
+                                    property var pointer: null
+                                    ScrollBar.vertical: ThinScrollBar {}
+                                    acceptedButtons: Qt.NoButton
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    contentWidth: width
+                                    contentHeight: pageLoader.height
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    interactive: contentHeight > height
+
+                                    function reveal(target) {
+                                        let ancestor = target
+                                        while (ancestor && ancestor !== pageLoader) ancestor = ancestor.parent
+                                        if (!ancestor) return
+                                        const top = target.mapToItem(contentItem, 0, 0).y
+                                        const nextY = top < contentY ? top
+                                            : Math.max(contentY, top + target.height - height)
+                                        contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), nextY))
+                                    }
+
+                                    Connections {
+                                        target: root
+                                        function onActiveTabChanged() {
+                                            pageScroll.contentY = 0
+                                            pageScroll.pointer = null
+                                        }
+                                    }
+
+                                    Loader {
+                                        id: pageLoader
+                                        width: pageScroll.width - (pageScroll.interactive ? 14 : 0)
+                                        height: Math.max(pageScroll.height, item ? item.implicitHeight : 0)
+                                        sourceComponent: root.isMenu(root.activeTab) ? menuPage
+                                                       : root.activeTab === "defaults" ? defaultsTab
+                                                       : root.activeTab === "apps" ? appsTab
+                                                       : root.activeTab === "hyprland" ? hyprlandTab
+                                                       : root.activeTab === "displays" ? displaysTab
+                                                       : root.activeTab === "updates" ? updatesTab
+                                                       : root.activeTab === "control/network" ? networkTab
+                                                       : root.activeTab === "control/bluetooth" ? bluetoothPage
+                                                       : root.activeTab === "control/sound" ? soundTab
+                                                       : root.activeTab === "control/notifications" ? notificationsTab
+                                                       : root.activeTab === "style/font" ? fontTab
+                                                       : root.activeTab === "style/shape" ? shapeTab
+                                                       : root.activeTab === "style/wallpaper" ? wallpaperTab
+                                                       : root.activeTab === "style/animations" ? animationsTab
+                                                       : root.activeTab === "style/opacity" ? opacityTab
+                                                       : root.activeTab === "style/rules" ? opaqueTab
+                                                       : colorsTab
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -403,8 +529,11 @@ Scope {
 
             Component {
                 id: menuPage
-                ColumnLayout {
-                    spacing: 8
+                GridLayout {
+                    id: grid
+                    columns: root.activeTab === "menu" && width >= 440 ? 2 : 1
+                    columnSpacing: 10
+                    rowSpacing: 10
 
                     Repeater {
                         model: root.itemsOf(root.activeTab)
@@ -414,43 +543,74 @@ Scope {
                             required property var modelData
                             required property int index
                             readonly property bool selected: root.menuIndex === index
+                            readonly property bool asking: root.confirming === modelData.id
+                            readonly property bool home: root.activeTab === "menu"
                             onSelectedChanged: if (selected) pageScroll.reveal(item)
 
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 56
+                            Layout.preferredWidth: 1
+                            Layout.preferredHeight: home ? 100 : 64
                             radius: Settings.r(16)
-                            color: selected ? Settings.fillActive : Settings.fill
-                            border.width: 0
+                            color: asking ? Qt.tint(Colors.surfaceContainer, Qt.alpha(Colors.error, 0.12))
+                                 : selected || hover.activeFocus ? Qt.tint(Colors.surfaceContainer, Qt.alpha(Colors.primary, 0.12))
+                                 : hover.containsMouse ? Qt.tint(Colors.surfaceContainer, Qt.alpha(Colors.text, 0.07))
+                                 : Qt.tint(Colors.surfaceContainer, Qt.alpha(Colors.text, 0.035))
+                            border.width: selected || hover.activeFocus ? 1 : 0
+                            border.color: Qt.alpha(Colors.primary, 0.2)
+                            Behavior on color { ColorAnimation { duration: 140 } }
 
-                            ColumnLayout {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: 18
-                                spacing: 2
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 14
 
-                                Text {
-                                    text: item.modelData.title
-                                    color: Colors.text
-                                    font.family: Settings.uiFontFamily
-                                    font.pixelSize: 15
-                                    font.bold: true
+                                PanelIcon {
+                                    name: item.modelData.id
+                                    Layout.preferredWidth: 26
+                                    font.pixelSize: item.home ? 23 : 19
+                                    color: item.asking ? Colors.error : Colors.primary
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 5
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: item.modelData.navTitle ?? item.modelData.title
+                                        color: Colors.text
+                                        font.family: Settings.uiFontFamily
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: item.asking ? "Нажми ещё раз для подтверждения" : item.modelData.subtitle
+                                        color: item.asking ? Colors.error : Qt.alpha(Colors.text, 0.5)
+                                        font.family: Settings.uiFontFamily
+                                        font.pixelSize: 11
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                    }
                                 }
                                 Text {
-                                    readonly property bool asking: root.confirming === item.modelData.id
-                                    text: asking ? "Нажми ещё раз для подтверждения" : item.modelData.subtitle
-                                    color: asking ? Colors.error : Colors.text
-                                    opacity: asking ? 1 : 0.6
-                                    font.family: Settings.uiFontFamily
-                                    font.pixelSize: 12
+                                    visible: !item.home
+                                    text: "›"
+                                    color: Qt.alpha(Colors.text, 0.35)
+                                    font.pixelSize: 22
                                 }
                             }
 
-                            MouseArea {
+                            KeyboardMouseArea {
                                 id: hover
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                // выбор меняем, только если сдвинулась сама мышь, а не меню под ней
+                                onActiveFocusChanged: if (activeFocus) {
+                                    root.menuIndex = item.index
+                                    pageScroll.reveal(item)
+                                }
                                 onPositionChanged: event => {
                                     const p = hover.mapToItem(pageScroll, event.x, event.y)
                                     const last = pageScroll.pointer
@@ -463,7 +623,10 @@ Scope {
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
+                    Item {
+                        Layout.columnSpan: grid.columns
+                        Layout.fillHeight: true
+                    }
                 }
             }
 
