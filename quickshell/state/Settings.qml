@@ -45,6 +45,7 @@ Singleton {
     property alias updateAutoCheck: adapter.updateAutoCheck
     property alias updateAutoRice: adapter.updateAutoRice
     property alias updateInterval: adapter.updateInterval
+    property alias recordingMode: adapter.recordingMode
 
     // Стекло на баре; стиль «рамка» рисуется своим шейдером, там его нет
     readonly property bool glass: barGlass && !blob
@@ -273,6 +274,7 @@ Singleton {
             property bool updateAutoCheck: false
             property bool updateAutoRice: false
             property string updateInterval: "daily"
+            property string recordingMode: "auto"
         }
     }
 }

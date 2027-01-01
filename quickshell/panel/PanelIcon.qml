@@ -8,6 +8,7 @@ Text {
         menu: "\uf015", apps: "\uf00a", hyprland: "\uf2d0",
         control: "\uf1de", defaults: "\uf0ad", style: "\uf1fc",
         displays: "\uf108", updates: "\uf021", system: "\uf011",
+        tools: "\uf0ad", recording: "\uf03d",
         network: "\uf1eb", bluetooth: "\uf293", sound: "\uf028",
         notifications: "\uf0f3", colors: "\uf1fc", opacity: "\uf042",
         rules: "\uf132", font: "\uf031", bar: "\uf2d1",

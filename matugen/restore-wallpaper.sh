@@ -7,8 +7,13 @@ HERE="$(dirname "$(readlink -f "$0")")"
 DEFAULT="$HERE/../wallpapers/default.jpg"
 
 sleep 1
+live="$HOME/.cache/current-live-wallpaper"
 saved="$(cat "$CACHE" 2>/dev/null)"
-if [[ -n "$saved" && -f "$saved" ]]; then
+video="$(cat "$live" 2>/dev/null)"
+if [[ -n "$video" && -f "$video" && -f "$saved" ]]; then
+    awww img "$saved"
+    mpvpaper -o 'no-audio loop-file=inf' '*' "$video" >/dev/null 2>&1 &
+elif [[ -n "$saved" && -f "$saved" ]]; then
     awww img "$saved"
 elif [[ -f "$DEFAULT" ]]; then
     bash "$HERE/wallpaper-sync.sh" "$(readlink -f "$DEFAULT")"

@@ -8,6 +8,7 @@ PanelIcon panel/PanelIcon.qml
 PanelSidebar panel/PanelSidebar.qml
 UpdateDaemon UpdateDaemon.qml
 UpdateTab panel/UpdateTab.qml
+ScreenRecordingTab panel/ScreenRecordingTab.qml
 KeyboardMouseArea KeyboardMouseArea.qml
 DefaultsRow panel/DefaultsRow.qml
 AppsTab panel/AppsTab.qml

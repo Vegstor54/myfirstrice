@@ -1,185 +1,230 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
 
-// Обои: миниатюра текущей картинки. Клик открывает выбор файла,
-// можно и перетащить картинку на миниатюру.
-// Дальше работает matugen/wallpaper-sync.sh: ставит обои, пересчитывает палитру, перезагружает Hyprland.
 ColumnLayout {
     id: tab
-    spacing: 16
-
-    // Панель нужно закрыть до диалога: она лежит поверх всех окон и закрыла бы его
+    spacing: 12
     signal closeRequested()
 
     readonly property string home: Quickshell.env("HOME")
-    readonly property string scripts: home + "/.config/quickshell/scripts"
-    readonly property string syncScript: home + "/.config/matugen/wallpaper-sync.sh"
-    readonly property string current: cacheFile.text().trim()
-    readonly property bool busy: picker.running || applier.running
+    readonly property string galleryScript: home + "/.config/quickshell/scripts/wallpaper-gallery.py"
+    property var entries: []
+    property string filter: "all"
+    property bool favoritesOnly: false
     property string message: ""
+    property bool busy: applyProcess.running
+    readonly property var visibleEntries: entries.filter(entry =>
+        (!favoritesOnly || entry.favorite) && (filter === "all" || entry.kind === filter))
 
-    function isImage(path) { return /\.(png|jpe?g|webp|bmp|gif)$/i.test(path) }
-
+    function refresh() { listProcess.running = true }
     function apply(path) {
-        if (!isImage(path)) {
-            message = "Нужна картинка: png, jpg, webp, bmp или gif"
-            return
-        }
         message = ""
-        applier.path = path
-        applier.running = true
-    }
-
-    function pick() {
-        message = ""
-        closeRequested()
-        picker.running = true
-    }
-
-    FileView {
-        id: cacheFile
-        path: tab.home + "/.cache/current-wallpaper"
-        watchChanges: true
-        onFileChanged: reload()
+        applyProcess.path = path
+        applyProcess.running = true
     }
 
     Process {
-        id: picker
-        command: [tab.scripts + "/pick-wallpaper.sh"]
+        id: listProcess
+        command: ["python3", tab.galleryScript, "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const path = text.trim()
-                if (path !== "") tab.apply(path)
+                try { tab.entries = JSON.parse(text) }
+                catch (e) { tab.message = "Не удалось прочитать список обоев" }
             }
         }
+    }
+    Process {
+        id: toggleProcess
+        property string path: ""
+        command: ["python3", tab.galleryScript, "toggle", path]
+        stdout: StdioCollector { onStreamFinished: { try { tab.entries = JSON.parse(text) } catch (e) {} } }
+    }
+    Process {
+        id: applyProcess
+        property string path: ""
+        command: ["python3", tab.galleryScript, "apply", path]
         onExited: code => {
-            if (code === 2) tab.message = "Для выбора файла нужен zenity: sudo pacman -S zenity"
+            if (code !== 0) tab.message = "Не удалось применить обои. Проверь mpvpaper и ffmpeg для MP4."
+            else Quickshell.reload(false)
         }
     }
 
-    Process {
-        id: applier
-        property string path: ""
-        command: ["bash", tab.syncScript, path]
-        onExited: code => {
-            if (code !== 0) {
-                tab.message = "Не удалось поставить обои"
-                return
+    Component.onCompleted: refresh()
+
+    RowLayout {
+        Layout.fillWidth: true
+        Text {
+            text: "Обои"
+            color: Colors.text
+            font.family: Settings.uiFontFamily
+            font.pixelSize: 16
+            font.bold: true
+            Layout.fillWidth: true
+        }
+        Row {
+            spacing: 6
+            Repeater {
+                model: [
+                    { id: "all", glyph: "\uf00a", hint: "Все обои" },
+                    { id: "image", glyph: "\uf03e", hint: "Только фото" },
+                    { id: "video", glyph: "\uf03d", hint: "Только видео" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 38; height: 36
+                    radius: Settings.r(10)
+                    color: tab.filter === modelData.id ? Settings.fillActive : Settings.fill
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.glyph
+                        color: tab.filter === modelData.id ? Colors.primary : Colors.text
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 17
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: tab.filter = modelData.id
+                        hoverEnabled: true
+                        ToolTip.visible: containsMouse
+                        ToolTip.text: modelData.hint
+                    }
+                }
             }
-            // matugen уже переписал Colors.qml, но Quickshell сам его не перечитывает:
-            // перезагружаем оболочку, чтобы бар и панель взяли новую палитру
-            Quickshell.reload(false)
+            Rectangle {
+                width: 38; height: 36
+                radius: Settings.r(10)
+                color: tab.favoritesOnly ? Settings.fillActive : Settings.fill
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uf004"
+                    color: tab.favoritesOnly ? Colors.primary : Colors.text
+                    font.family: "Symbols Nerd Font"
+                    font.pixelSize: 17
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: tab.favoritesOnly = !tab.favoritesOnly
+                    hoverEnabled: true
+                    ToolTip.visible: containsMouse
+                    ToolTip.text: "Только избранные"
+                }
+            }
         }
     }
 
     Text {
-        text: "Обои"
-        color: Colors.text
+        Layout.fillWidth: true
+        text: tab.visibleEntries.length === 0
+            ? (tab.favoritesOnly ? "Нет избранных обоев" : "Добавь фото или MP4 в ~/Изображения/Обои") : ""
+        visible: text !== ""
+        color: Qt.alpha(Colors.text, 0.6)
         font.family: Settings.uiFontFamily
-        font.pixelSize: 14
-        font.bold: true
+        font.pixelSize: 12
+        wrapMode: Text.WordWrap
     }
 
-    // Миниатюра: она же кнопка выбора файла и зона для перетаскивания
-    Item {
-        id: preview
+    GridView {
+        id: gallery
         Layout.fillWidth: true
-        Layout.preferredHeight: 200
+        Layout.fillHeight: true
+        clip: true
+        cellWidth: Math.max(120, width / 2)
+        cellHeight: 156
+        model: tab.visibleEntries
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ThinScrollBar {}
 
-        Rectangle {
-            id: frame
-            anchors.fill: parent
-            radius: Settings.r(16)
-            color: Settings.fill
-            border.width: 0
-        }
-
-        Image {
-            id: image
-            anchors.fill: parent
-            visible: false
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 720
-            source: tab.current !== ""
-                ? "file://" + tab.current.split("/").map(encodeURIComponent).join("/")
-                : ""
-        }
-
-        Rectangle {
-            id: mask
-            anchors.fill: parent
-            radius: Settings.r(16)
-            visible: false
-            layer.enabled: true
-        }
-
-        // Картинка со скруглёнными углами
-        MultiEffect {
-            anchors.fill: parent
-            source: image
-            maskEnabled: true
-            maskSource: mask
-            opacity: tab.busy ? 0.5 : 1
-            visible: image.status === Image.Ready
-        }
-
-        Text {
-            anchors.centerIn: parent
-            visible: image.status !== Image.Ready
-            text: tab.current === "" ? "Обои ещё не выбраны" : "Не удалось показать картинку"
-            color: Colors.text
-            opacity: 0.6
-            font.family: Settings.uiFontFamily
-            font.pixelSize: 13
-        }
-
-        // Подпись снизу на затемнённой плашке
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 32
-            radius: Settings.r(16)
-            color: Qt.rgba(0, 0, 0, 0.5)
-
-            Text {
-                anchors.centerIn: parent
-                text: tab.busy ? "Применяю…" : "Нажми или перетащи картинку"
-                color: "white"
-                font.family: Settings.uiFontFamily
-                font.pixelSize: 12
+        delegate: Item {
+            required property var modelData
+            property string thumbnailPath: ""
+            width: gallery.cellWidth
+            height: gallery.cellHeight
+            Process {
+                id: thumbnailProcess
+                command: ["python3", tab.galleryScript, "thumbnail", modelData.path]
+                stdout: StdioCollector {
+                    onStreamFinished: thumbnailPath = text.trim()
+                }
             }
-        }
-
-        // Рамка при наведении и при перетаскивании
-        Rectangle {
-            anchors.fill: parent
-            radius: Settings.r(16)
-            color: "transparent"
-            border.width: drop.containsDrag ? 3 : previewMouse.containsMouse ? 2 : 0
-            border.color: Colors.primary
-        }
-
-        KeyboardMouseArea {
-            id: previewMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: !tab.busy
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tab.pick()
-        }
-
-        DropArea {
-            id: drop
-            anchors.fill: parent
-            onDropped: event => {
-                if (event.hasUrls && event.urls.length > 0 && !tab.busy)
-                    tab.apply(decodeURIComponent(event.urls[0].toString().replace(/^file:\/\//, "")))
+            Component.onCompleted: {
+                if (modelData.kind === "video") thumbnailProcess.running = true
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 5
+                radius: Settings.r(14)
+                color: Settings.fill
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    visible: modelData.kind === "image" || thumbnailPath !== ""
+                    source: modelData.kind === "image"
+                        ? "file://" + encodeURIComponent(modelData.path).replace(/%2F/g, "/")
+                        : thumbnailPath !== "" ? "file://" + encodeURIComponent(thumbnailPath).replace(/%2F/g, "/") : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    sourceSize.width: 360
+                    sourceSize.height: 200
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: modelData.kind === "video" && thumbnailPath === ""
+                    text: "\uf03d"
+                    color: Colors.primary
+                    font.family: "Symbols Nerd Font"
+                    font.pixelSize: 42
+                }
+                Rectangle {
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    height: 36
+                    color: Qt.rgba(0, 0, 0, 0.58)
+                    Text {
+                        anchors.left: parent.left; anchors.right: heart.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 9
+                        text: modelData.name
+                        color: "white"
+                        font.family: Settings.uiFontFamily
+                        font.pixelSize: 11
+                        elide: Text.ElideMiddle
+                    }
+                    Text {
+                        id: heart
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.rightMargin: 9
+                        text: modelData.favorite ? "\uf004" : "\uf08a"
+                        color: modelData.favorite ? "#ff6688" : "white"
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 18
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -8
+                            onClicked: {
+                                toggleProcess.path = modelData.path
+                                toggleProcess.running = true
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Colors.primary
+                    radius: Settings.r(14)
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.bottomMargin: 36
+                        enabled: !tab.busy
+                        onClicked: tab.apply(modelData.path)
+                    }
+                }
             }
         }
     }
@@ -193,6 +238,4 @@ ColumnLayout {
         font.family: Settings.uiFontFamily
         font.pixelSize: 12
     }
-
-    Item { Layout.fillHeight: true }
 }

@@ -34,7 +34,6 @@ hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(p.terminal .. " -e " .. 
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("quickshell ipc call panel toggle"))
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("quickshell kill; quickshell")) -- перезапуск оболочки
  -- Move focus with mainMod + arrow keys
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
@@ -61,6 +60,9 @@ hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Super + Print: начать запись монитора с фокусом или остановить и сохранить MP4.
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("python3 ~/.config/quickshell/scripts/record-screen.py toggle"))
 
 -- Скриншоты (quickshell/scripts/screenshot.sh: grim + slurp + wl-clipboard).
 -- Снимок сохраняется в ~/Pictures/Screenshots и копируется в буфер обмена.
