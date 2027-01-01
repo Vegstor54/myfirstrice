@@ -5,15 +5,13 @@ import QtQuick.Layouts
 import ".."
 
 // Лаунчер приложений: поиск + список из .desktop-файлов.
-// Enter запускает выбранное, стрелки вверх/вниз двигают выбор, Esc закрывает панель.
+// Enter запускает выбранное, стрелки вверх/вниз двигают выбор, Esc закрывает лаунчер.
 ColumnLayout {
     id: tab
 
-    // true, когда вкладка видна и именно на этом мониторе есть клавиатурный фокус
+    // true, когда лаунчер виден и именно на этом мониторе есть клавиатурный фокус
     property bool active: false
     signal closeRequested()
-    // Backspace в пустой строке поиска — вернуться в главное меню
-    signal backRequested()
 
     spacing: 12
 
@@ -59,16 +57,25 @@ ColumnLayout {
 
     // Двигает выбор стрелками и прокручивает список, чтобы выбранная строка была видна
     function move(delta) {
+        if (list.count === 0) return
         const next = Math.max(0, Math.min(list.count - 1, list.currentIndex + delta))
         list.currentIndex = next
         list.positionViewAtIndex(next, ListView.Contain)
     }
 
+    function resetSelection() {
+        list.currentIndex = tab.results.length > 0 ? 0 : -1
+        list.positionViewAtBeginning()
+        list.pointer = null
+    }
+
     function focusSearch() {
         searchInput.text = ""
+        resetSelection()
         searchInput.forceActiveFocus()
     }
 
+    onResultsChanged: Qt.callLater(tab.resetSelection)
     onActiveChanged: if (active) focusSearch()
     Component.onCompleted: if (active) focusSearch()
 
@@ -109,11 +116,6 @@ ColumnLayout {
                     event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     tab.launch(tab.results[list.currentIndex])
-                    event.accepted = true
-                } else if (event.key === Qt.Key_Backspace && searchInput.text === ""
-                           && searchInput.preeditText === "" && !event.isAutoRepeat) {
-                    // isAutoRepeat: зажатый Backspace, стёрший весь текст, не должен выкидывать назад
-                    tab.backRequested()
                     event.accepted = true
                 } else if (event.key === Qt.Key_Escape) {
                     tab.closeRequested()

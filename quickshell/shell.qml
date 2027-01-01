@@ -5,7 +5,17 @@ import QtQuick
 
 ShellRoot {
     UpdateDaemon {}
-    Panel { id: mainPanel }
+    Panel {
+        id: mainPanel
+        onLauncherRequested: appLauncher.toggle()
+        onShownChanged: if (shown) appLauncher.close()
+    }
+    AppLauncher {
+        id: appLauncher
+        blocked: mainPanel.closeLocked
+        onOpening: mainPanel.close()
+        onOpenBlocked: mainPanel.closeBlocked()
+    }
 
     // Режим редактирования бара: экран с обоями поверх окон и панель убранных модулей
     BarEditMode {}

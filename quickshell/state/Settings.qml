@@ -24,6 +24,7 @@ Singleton {
     property alias cpuShowTemp: adapter.cpuShowTemp
     property alias ramValue: adapter.ramValue
     property alias uiRounded: adapter.uiRounded
+    property alias panelStyle: adapter.panelStyle
     property alias wsMode: adapter.wsMode
     property alias barLeft: adapter.barLeft
     property alias barCenter: adapter.barCenter
@@ -239,6 +240,8 @@ Singleton {
             property string ramValue: "gb"
             // Форма остального интерфейса: true — скруглённый, false — прямой (не зависит от формы бара)
             property bool uiRounded: true
+            // Главное меню: "classic" — компактный список, "sidebar" — боковая навигация
+            property string panelStyle: "sidebar"
             // Рабочие столы в баре: "used" — только используемые, "5" — 1–5, "10" — 1–10
             property string wsMode: "used"
             // Раскладка бара: ключи элементов через запятую по зонам (logo, workspaces, clock, media, cava, tray, network, bluetooth, sound, notifications, ram, cpu, layout, power)

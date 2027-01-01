@@ -10,6 +10,7 @@ import ".."
 Scope {
     id: root
     property bool shown: false
+    signal launcherRequested()
     // "menu" — главный экран с пунктами, иначе id страницы из pages
     property string activeTab: "menu"
     property string anchorMonitor: ""
@@ -22,18 +23,21 @@ Scope {
     property real sourceLength: 0
     // Для рамки в окне бара (shell.qml): монитор, размеры и прогресс раскрытия, как у других меню
     readonly property string monitor: anchorMonitor
+    readonly property bool classic: Settings.panelStyle === "classic"
     readonly property var panelScreen: Quickshell.screens.find(s => s.name === anchorMonitor) ?? Quickshell.screens[0]
     readonly property real availableWidth: Math.max(0, (panelScreen?.width ?? 1280)
         - (Settings.blob && Settings.vertical ? Settings.blobStrip : 0) - 40)
     readonly property real availableHeight: Math.max(0, (panelScreen?.height ?? 800)
         - (Settings.blob && !Settings.vertical ? Settings.blobStrip : 0) - 40)
-    readonly property real cardHeight: Math.min(activeTab === "displays" ? 740 : 640, availableHeight)
+    readonly property real cardHeight: Math.min(classic ? (activeTab === "displays" ? 680 : 544)
+        : (activeTab === "displays" ? 740 : 640), availableHeight)
     readonly property real cardWidth: motion.shownWidth
     MenuMotion {
         id: motion
         shown: root.shown
         targetHeight: root.cardHeight
-        targetWidth: Math.min(root.activeTab === "displays" ? 1040 : 960, root.availableWidth)
+        targetWidth: Math.min(root.classic ? (root.activeTab === "displays" ? 560 : 384)
+            : (root.activeTab === "displays" ? 1040 : 960), root.availableWidth)
     }
     readonly property real progress: motion.progress
     readonly property real shownHeight: motion.shownHeight
@@ -54,7 +58,7 @@ Scope {
 
     // Пункты главного меню
     readonly property var pages: [
-        { id: "apps",     title: "Apps",     navTitle: "Приложения", subtitle: "Запуск приложений" },
+        { id: "apps",     title: "Apps",     navTitle: "Приложения", subtitle: "Открыть лаунчер приложений", launcher: true },
         { id: "hyprland", title: "Hyprland", navTitle: "Hyprland", subtitle: "Конфигурация оконного менеджера" },
         { id: "control",  title: "Control Center", navTitle: "Управление", subtitle: "Сеть, Bluetooth, звук, уведомления" },
         { id: "defaults", title: "Defaults", navTitle: "По умолчанию", subtitle: "Приложения по умолчанию" },
@@ -125,7 +129,7 @@ Scope {
     function titleOf(id) {
         if (id === "menu") return "Главная"
         const item = itemById(id)
-        return item ? (item.navTitle ?? item.title) : ""
+        return item ? (root.classic ? item.title : (item.navTitle ?? item.title)) : ""
     }
 
     function openPage(id) {
@@ -140,6 +144,10 @@ Scope {
             return
         }
         const item = itemById(id)
+        if (item && item.launcher) {
+            root.launcherRequested()
+            return
+        }
         if (item && item.action) {
             if (item.confirm && root.confirming !== id) {
                 root.confirming = id
@@ -188,9 +196,6 @@ Scope {
         root.shown = true
     }
 
-    // Ширина экрана монитора: чтобы поставить карточку по центру, когда открыли клавишами
-    function screenWidth(name) { return Quickshell.screens.find(s => s.name === name)?.width ?? 1280 }
-
     IpcHandler {
         target: "panel"
 
@@ -206,11 +211,8 @@ Scope {
             root.toggleAt("system", m, 100000)
         }
 
-        // SUPER+Space: сразу страница Apps (или закрыть, если она уже открыта); по центру
-        function launcher(): void {
-            const m = Hyprland.focusedMonitor?.name ?? ""
-            root.toggleAt("apps", m, root.screenWidth(m) / 2)
-        }
+        // Совместимость со старым биндом: лаунчер теперь открывается отдельно от панели
+        function launcher(): void { root.launcherRequested() }
     }
 
     Variants {
@@ -231,15 +233,14 @@ Scope {
             WlrLayershell.namespace: "rice-menu"
             WlrLayershell.keyboardFocus: (root.shown && isFocused) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            // Вне страницы Apps (там фокус у строки поиска) фокус получает затемнённый фон.
-            // Карточка ловит Backspace и Escape после перехода фокуса к кнопкам.
+            // Клавиатурный фокус получает затемнённый фон; карточка ловит Esc и Backspace от дочерних кнопок.
             Connections {
                 target: root
                 function onShownChanged() {
-                    if (root.shown && win.isFocused && root.activeTab !== "apps") dim.forceActiveFocus()
+                    if (root.shown && win.isFocused) dim.forceActiveFocus()
                 }
                 function onActiveTabChanged() {
-                    if (root.shown && win.isFocused && root.activeTab !== "apps") dim.forceActiveFocus()
+                    if (root.shown && win.isFocused) dim.forceActiveFocus()
                 }
             }
 
@@ -252,7 +253,7 @@ Scope {
             }
 
             function cyclePage(delta) {
-                const ids = ["menu"].concat(root.pages.map(p => p.id))
+                const ids = ["menu"].concat(root.pages.filter(p => !p.launcher).map(p => p.id))
                 const current = ids.indexOf(root.activeTab.split("/")[0])
                 root.openPage(ids[(current + delta + ids.length) % ids.length])
             }
@@ -329,19 +330,20 @@ Scope {
                 openWidth: root.cardWidth
                 openHeight: Settings.blob ? root.shownHeight : root.cardHeight
 
-                color: card.useBlob ? "transparent" : Colors.surface
-                border.color: Qt.alpha(Colors.primary, 0.18)
+                color: card.useBlob ? "transparent" : root.classic ? Colors.surfaceContainer : Colors.surface
+                border.color: Qt.alpha(Colors.primary, root.classic ? 0.35 : 0.18)
                 Keys.onEscapePressed: root.close()
                 Keys.onPressed: event => win.navigate(event)
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 8
+                    anchors.margins: root.classic ? 16 : 12
+                    spacing: root.classic ? 16 : 8
 
                     Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 38
+                        visible: !root.classic
 
                         Text {
                             anchors.left: parent.left
@@ -387,12 +389,39 @@ Scope {
                         }
                     }
 
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        visible: root.classic && root.activeTab !== "menu" && root.activeTab !== "displays"
+                        radius: Settings.r(999)
+                        color: classicBackMouse.containsMouse ? Settings.fillHover : Settings.fill
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 16
+                            text: "‹   " + root.titleOf(root.activeTab)
+                            color: Colors.text
+                            font.family: Settings.uiFontFamily
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                        KeyboardMouseArea {
+                            id: classicBackMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.back()
+                        }
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 12
 
                         PanelSidebar {
+                            visible: !root.classic
                             Layout.preferredWidth: compact ? 48 : 184
                             Layout.minimumWidth: Layout.preferredWidth
                             Layout.maximumWidth: Layout.preferredWidth
@@ -407,17 +436,17 @@ Scope {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: Settings.r(20)
-                            color: Colors.surfaceContainer
+                            radius: root.classic ? 0 : Settings.r(20)
+                            color: root.classic ? "transparent" : Colors.surfaceContainer
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 22
-                                spacing: 18
+                                anchors.margins: root.classic ? 0 : 22
+                                spacing: root.classic ? 0 : 18
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    visible: root.activeTab !== "displays"
+                                    visible: !root.classic && root.activeTab !== "displays"
                                     spacing: 12
 
                                     Rectangle {
@@ -496,15 +525,18 @@ Scope {
                                             pageScroll.contentY = 0
                                             pageScroll.pointer = null
                                         }
+                                        function onClassicChanged() {
+                                            pageScroll.contentY = 0
+                                            pageScroll.pointer = null
+                                        }
                                     }
 
                                     Loader {
                                         id: pageLoader
                                         width: pageScroll.width - (pageScroll.interactive ? 14 : 0)
                                         height: Math.max(pageScroll.height, item ? item.implicitHeight : 0)
-                                        sourceComponent: root.isMenu(root.activeTab) ? menuPage
+                                        sourceComponent: root.isMenu(root.activeTab) ? (root.classic ? classicMenuPage : menuPage)
                                                        : root.activeTab === "defaults" ? defaultsTab
-                                                       : root.activeTab === "apps" ? appsTab
                                                        : root.activeTab === "hyprland" ? hyprlandTab
                                                        : root.activeTab === "displays" ? displaysTab
                                                        : root.activeTab === "updates" ? updatesTab
@@ -524,6 +556,18 @@ Scope {
                             }
                         }
                     }
+                }
+            }
+
+            Component {
+                id: classicMenuPage
+                ClassicPanelMenu {
+                    entries: root.itemsOf(root.activeTab)
+                    currentIndex: root.menuIndex
+                    confirming: root.confirming
+                    scrollView: pageScroll
+                    onActivated: page => root.openPage(page)
+                    onSelected: index => root.menuIndex = index
                 }
             }
 
@@ -742,15 +786,6 @@ Scope {
                     DefaultsRow { label: "Browser";      category: "browser" }
                     DefaultsRow { label: "Editor";       category: "editor" }
                     Item { Layout.fillHeight: true }
-                }
-            }
-
-            Component {
-                id: appsTab
-                AppsTab {
-                    active: root.shown && win.isFocused && root.activeTab === "apps"
-                    onCloseRequested: root.shown = false
-                    onBackRequested: root.back()
                 }
             }
         }

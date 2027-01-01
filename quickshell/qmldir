@@ -3,6 +3,7 @@ singleton Settings state/Settings.qml
 singleton SysState state/SysState.qml
 singleton NotificationState state/NotificationState.qml
 Panel panel/Panel.qml
+ClassicPanelMenu panel/ClassicPanelMenu.qml
 PanelIcon panel/PanelIcon.qml
 PanelSidebar panel/PanelSidebar.qml
 UpdateDaemon UpdateDaemon.qml
@@ -10,6 +11,7 @@ UpdateTab panel/UpdateTab.qml
 KeyboardMouseArea KeyboardMouseArea.qml
 DefaultsRow panel/DefaultsRow.qml
 AppsTab panel/AppsTab.qml
+AppLauncher menus/AppLauncher.qml
 HyprlandTab panel/HyprlandTab.qml
 FontTab panel/FontTab.qml
 BarTab panel/BarTab.qml
